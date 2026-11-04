@@ -7429,23 +7429,461 @@ function applyLoadedData(data){
   return true;
 }
 
-async function saveToFile(){
-  if('showSaveFilePicker' in window){
-    try{
-      const handle = await window.showSaveFilePicker({
-        suggestedName: 'بيانات_الحضور.json',
-        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+/* ---------- دمج وتحديث الحالة الحية مع ملف سابق (تحديث ملف الحفظ الأساسي) ---------- */
+function mergeFullState(fileData, liveState){
+  if(!fileData || typeof fileData !== 'object'){
+    return { mergedState: JSON.parse(JSON.stringify(liveState || {})), stats: { isNew: true, totalLessons: (liveState.lessons||[]).length, totalArchive: (liveState.archive||[]).length } };
+  }
+
+  // عمل نسخة عميقة لتفادي التأثير على الكائنات الأصلية
+  const fileNorm = JSON.parse(JSON.stringify(fileData));
+  const liveNorm = JSON.parse(JSON.stringify(liveState));
+
+  if(!Array.isArray(fileNorm.lessons)) fileNorm.lessons = [];
+  if(!Array.isArray(fileNorm.archive)) fileNorm.archive = [];
+  if(!fileNorm.settings || typeof fileNorm.settings !== 'object') fileNorm.settings = {};
+
+  if(!Array.isArray(liveNorm.lessons)) liveNorm.lessons = [];
+  if(!Array.isArray(liveNorm.archive)) liveNorm.archive = [];
+  if(!liveNorm.settings || typeof liveNorm.settings !== 'object') liveNorm.settings = {};
+
+  let updatedLessonsCount = 0;
+  let addedLessonsCount = 0;
+  let preservedLessonsCount = 0;
+  let newStudentsCount = 0;
+
+  // 1. دمج الدروس والطلاب وسجلات الحضور والاختبارات
+  const mergedLessons = [];
+  const matchedFileLessonIds = new Set();
+
+  for(const liveL of liveNorm.lessons){
+    let fileL = fileNorm.lessons.find(fl => fl.id && liveL.id && fl.id === liveL.id);
+    if(!fileL && liveL.name){
+      fileL = fileNorm.lessons.find(fl => fl.name && normalizeForSearch(fl.name) === normalizeForSearch(liveL.name));
+    }
+
+    if(fileL){
+      matchedFileLessonIds.add(fileL.id);
+      updatedLessonsCount++;
+
+      // أ) دمج الطلاب
+      const liveStudents = liveL.students || [];
+      const fileStudents = fileL.students || [];
+      const mergedStudents = [];
+      const studentIdMap = new Set();
+
+      for(const st of liveStudents){
+        studentIdMap.add(st.id);
+        mergedStudents.push({ ...st });
+      }
+
+      for(const fSt of fileStudents){
+        if(!studentIdMap.has(fSt.id)){
+          const matchedByName = mergedStudents.find(s =>
+            normalizeForSearch(s.name) === normalizeForSearch(fSt.name) &&
+            (s.phone && fSt.phone ? s.phone === fSt.phone : true)
+          );
+          if(!matchedByName){
+            mergedStudents.push({ ...fSt });
+            newStudentsCount++;
+          } else {
+            // استكمال أي بيانات ناقصة من طالب الملف
+            if(!matchedByName.phone && fSt.phone) matchedByName.phone = fSt.phone;
+            if(!matchedByName.guardianPhone && fSt.guardianPhone) matchedByName.guardianPhone = fSt.guardianPhone;
+            if(!matchedByName.address && fSt.address) matchedByName.address = fSt.address;
+            if(!matchedByName.job && fSt.job) matchedByName.job = fSt.job;
+            if(!matchedByName.profileNotes && fSt.profileNotes) matchedByName.profileNotes = fSt.profileNotes;
+          }
+        }
+      }
+
+      // ب) دمج الحصص
+      const liveSessions = liveL.sessions || [];
+      const fileSessions = fileL.sessions || [];
+      const mergedSessions = [...liveSessions];
+      for(const fSess of fileSessions){
+        const exists = mergedSessions.some(s => (s.id && fSess.id && s.id === fSess.id) || (s.date && fSess.date && s.date === fSess.date));
+        if(!exists){
+          mergedSessions.push({ ...fSess });
+        }
+      }
+      mergedSessions.sort((a, b) => {
+        if(a.date && b.date) return a.date.localeCompare(b.date);
+        return 0;
       });
+
+      // ج) دمج سجلات الحضور والملاحظات
+      const fileRecords = fileL.records || {};
+      const liveRecords = liveL.records || {};
+      const mergedRecords = {};
+
+      for(const stId of Object.keys(fileRecords)){
+        mergedRecords[stId] = Object.assign({}, fileRecords[stId]);
+      }
+
+      for(const stId of Object.keys(liveRecords)){
+        if(!mergedRecords[stId]){
+          mergedRecords[stId] = Object.assign({}, liveRecords[stId]);
+        } else {
+          for(const sessId of Object.keys(liveRecords[stId])){
+            const liveRec = liveRecords[stId][sessId];
+            const fileRec = mergedRecords[stId][sessId] || {};
+            if(sessId === '__note__'){
+              mergedRecords[stId]['__note__'] = (liveRec !== undefined && liveRec !== '') ? liveRec : (fileRec || '');
+            } else if(typeof liveRec === 'object' && liveRec !== null){
+              mergedRecords[stId][sessId] = {
+                ...fileRec,
+                status: liveRec.status !== undefined ? liveRec.status : (fileRec.status || ''),
+                note: liveRec.note !== undefined ? liveRec.note : (fileRec.note || '')
+              };
+            } else {
+              mergedRecords[stId][sessId] = liveRec;
+            }
+          }
+        }
+      }
+
+      // د) دمج الاختبارات والدرجات
+      const mergedExams = [...(liveL.exams || [])];
+      for(const fEx of (fileL.exams || [])){
+        if(!mergedExams.some(e => e.id && fEx.id && e.id === fEx.id)){
+          mergedExams.push({ ...fEx });
+        }
+      }
+
+      const mergedExamScores = { ...(fileL.examScores || {}) };
+      for(const sid of Object.keys(liveL.examScores || {})){
+        mergedExamScores[sid] = { ...(mergedExamScores[sid] || {}), ...(liveL.examScores[sid] || {}) };
+      }
+
+      const mergedExamExclusions = { ...(fileL.examExclusions || {}) };
+      for(const sid of Object.keys(liveL.examExclusions || {})){
+        mergedExamExclusions[sid] = { ...(mergedExamExclusions[sid] || {}), ...(liveL.examExclusions[sid] || {}) };
+      }
+
+      const mergedExamNotes = { ...(fileL.examNotes || {}) };
+      for(const sid of Object.keys(liveL.examNotes || {})){
+        mergedExamNotes[sid] = { ...(mergedExamNotes[sid] || {}), ...(liveL.examNotes[sid] || {}) };
+      }
+
+      // هـ) دمج المجموعات
+      const mergedGroups = [...(liveL.groups || [])];
+      for(const fg of (fileL.groups || [])){
+        if(!mergedGroups.some(g => (g.id && fg.id && g.id === fg.id) || (g.name && fg.name && g.name === fg.name))){
+          mergedGroups.push({ ...fg });
+        }
+      }
+
+      const mergedExamGroups = [...(liveL.examGroups || [])];
+      for(const feg of (fileL.examGroups || [])){
+        if(!mergedExamGroups.some(g => (g.id && feg.id && g.id === feg.id) || (g.name && feg.name && g.name === feg.name))){
+          mergedExamGroups.push({ ...feg });
+        }
+      }
+
+      // و) الطلاب المحجوبون
+      const mergedHidden = Array.from(new Set([...(fileL.hiddenStudents || []), ...(liveL.hiddenStudents || [])]));
+      const mergedHiddenExams = Array.from(new Set([...(fileL.hiddenExamStudents || []), ...(liveL.hiddenExamStudents || [])]));
+
+      mergedLessons.push({
+        ...fileL,
+        ...liveL,
+        students: mergedStudents,
+        sessions: mergedSessions,
+        records: mergedRecords,
+        exams: mergedExams,
+        examScores: mergedExamScores,
+        examExclusions: mergedExamExclusions,
+        examNotes: mergedExamNotes,
+        groups: mergedGroups,
+        examGroups: mergedExamGroups,
+        hiddenStudents: mergedHidden,
+        hiddenExamStudents: mergedHiddenExams
+      });
+    } else {
+      // درس جديد أضيف في الجلسة الحالية
+      mergedLessons.push(liveL);
+      addedLessonsCount++;
+    }
+  }
+
+  // الحفاظ على الدروس الموجودة بالملف والتي لم تكن بالجلسة الحالية
+  for(const fl of fileNorm.lessons){
+    if(!matchedFileLessonIds.has(fl.id)){
+      mergedLessons.push(fl);
+      preservedLessonsCount++;
+    }
+  }
+
+  // 2. دمج الأرشيف
+  const mergedArchive = [...fileNorm.archive];
+  for(const liveA of liveNorm.archive){
+    const idx = mergedArchive.findIndex(a =>
+      (a.id && liveA.id && a.id === liveA.id) ||
+      (a.lessonId && liveA.lessonId && a.lessonId === liveA.lessonId && a.monthNumber === liveA.monthNumber && a.year === liveA.year)
+    );
+    if(idx >= 0){
+      mergedArchive[idx] = liveA;
+    } else {
+      mergedArchive.push(liveA);
+    }
+  }
+
+  // 3. دمج الإعدادات وبوتات تيليجرام
+  const mergedSettings = { ...fileNorm.settings, ...liveNorm.settings };
+
+  // بوتات تيليجرام
+  const mergedBots = [...(liveNorm.settings.tgBots || [])];
+  for(const fBot of (fileNorm.settings.tgBots || [])){
+    if(!mergedBots.some(b => (b.id && fBot.id && b.id === fBot.id) || (b.token && fBot.token && b.token === fBot.token))){
+      mergedBots.push(fBot);
+    }
+  }
+  mergedSettings.tgBots = mergedBots;
+
+  // الحقول المخصصة
+  const mergedFields = [...(liveNorm.settings.customFields || [])];
+  for(const ff of (fileNorm.settings.customFields || [])){
+    if(!mergedFields.some(f => (f.id && ff.id && f.id === ff.id) || (f.label && ff.label && f.label === ff.label))){
+      mergedFields.push(ff);
+    }
+  }
+  mergedSettings.customFields = mergedFields;
+
+  // الحالات المخصصة
+  const mergedStatuses = [...(liveNorm.settings.statuses || [])];
+  for(const fs of (fileNorm.settings.statuses || [])){
+    if(!mergedStatuses.some(s => s.id && fs.id && s.id === fs.id)){
+      mergedStatuses.push(fs);
+    }
+  }
+  mergedSettings.statuses = mergedStatuses;
+
+  const mergedState = {
+    ...fileNorm,
+    ...liveNorm,
+    settings: mergedSettings,
+    lessons: mergedLessons,
+    archive: mergedArchive
+  };
+
+  return {
+    mergedState: normalizeState(mergedState),
+    stats: {
+      updatedLessonsCount,
+      addedLessonsCount,
+      preservedLessonsCount,
+      totalLessons: mergedLessons.length,
+      newStudentsCount,
+      totalArchive: mergedArchive.length,
+      botsCount: mergedBots.length
+    }
+  };
+}
+if(typeof window !== 'undefined'){ window.mergeFullState = mergeFullState; }
+
+/* ---------- تحديث ملف حفظ سابق وإعادة ربطه ببيانات التطبيق ---------- */
+async function updateExistingSaveFile(){
+  // أ) متصفحات تدعم File System Access API (Chrome / Edge على الكمبيوتر والهواتف الداعمة)
+  if('showOpenFilePicker' in window){
+    try{
+      const [handle] = await window.showOpenFilePicker({
+        types: [{
+          description: 'ملف بيانات تطبيق دفتر (JSON)',
+          accept: { 'application/json': ['.json'] }
+        }],
+        multiple: false
+      });
+      if(!handle) return;
+
+      let perm = 'granted';
+      if(handle.requestPermission){
+        perm = await handle.requestPermission({ mode: 'readwrite' });
+      }
+      if(perm !== 'granted'){
+        alert('⚠️ يجب منح صلاحية القراءة والكتابة للملف ليتمكن التطبيق من تحديثه.');
+        return;
+      }
+
+      showToastMessage('⏳ جاري قراءة الملف ودمج التعديلات...');
+
+      const file = await handle.getFile();
+      const text = await file.text();
+      let fileData = null;
+      try{
+        fileData = JSON.parse(text);
+      }catch(parseErr){
+        alert('⚠️ تعذّرت قراءة الملف المختار، يرجى التأكد من اختيار ملف JSON سليم.');
+        return;
+      }
+
+      const { mergedState, stats } = mergeFullState(fileData, state);
+
       const writable = await handle.createWritable();
-      await writable.write(JSON.stringify(state, null, 2));
+      await writable.write(JSON.stringify(mergedState, null, 2));
       await writable.close();
-      alert('تم حفظ البيانات في الملف بنجاح.');
+
+      fileHandle = handle;
+      autoSaveReady = true;
+      try{ await idbSet('fileHandle', handle); }catch(e){}
+      try{ localStorage.setItem('autoSaveFileName', file.name || handle.name); }catch(e){}
+
+      state = mergedState;
+      saveState(true);
+      renderAll();
+      updateAutoSaveStatus();
+
+      openModal('🎉 تم تحديث وربط ملف الحفظ بنجاح',
+        '<div style="text-align:right;direction:rtl;line-height:1.7">'
+        + '<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:12px 14px;margin-bottom:14px">'
+        +   '<div style="font-size:14px;font-weight:800;color:#15803d;display:flex;align-items:center;gap:6px">'
+        +     appIcon('check-circle', 18) + ' تم الاتصال بملف «' + esc(file.name || handle.name || 'بيانات_تطبيق_دفتر.json') + '» بنجاح!'
+        +   '</div>'
+        +   '<div style="font-size:12px;color:#166534;margin-top:6px">'
+        +     'تم تحديث الملف وزيادة كافة التعديلات وسجلات الحضور والطلاب عليه مباشرة دون إنشاء ملفات مكررة، وتم تفعيل الحفظ التلقائي المباشر به.'
+        +   '</div>'
+        + '</div>'
+        + '<div style="font-size:12px;color:var(--text);display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">'
+        +   '<div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid var(--border);text-align:center">'
+        +     '<div style="color:var(--muted);font-size:11px">إجمالي الدروس</div>'
+        +     '<div style="font-size:18px;font-weight:800;color:var(--primary);margin-top:2px">' + stats.totalLessons + '</div>'
+        +   '</div>'
+        +   '<div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid var(--border);text-align:center">'
+        +     '<div style="color:var(--muted);font-size:11px">الشهور المؤرشفة</div>'
+        +     '<div style="font-size:18px;font-weight:800;color:var(--primary);margin-top:2px">' + stats.totalArchive + '</div>'
+        +   '</div>'
+        + '</div>'
+        + '<div class="modal-actions" style="margin-top:14px">'
+        +   '<button class="btn btn-primary" onclick="closeModal()">ممتاز، حسناً 👍</button>'
+        + '</div>'
+        + '</div>');
       return;
     }catch(e){
       if(e && e.name === 'AbortError') return;
+      console.warn('showOpenFilePicker error, falling back:', e);
     }
   }
-  exportBackup();
+
+  // ب) الأجهزة والمتصفحات التي لا تدعم showOpenFilePicker (Fallback عبر اختيار ملف)
+  const fallbackInp = $('#updateFileFallbackInput');
+  if(fallbackInp){
+    fallbackInp.click();
+  }
+}
+
+/* ---------- نافذة خيارات حفظ وتصدير ملف البيانات ---------- */
+function openSaveExportOptionsModal(){
+  const savedName = localStorage.getItem('autoSaveFileName') || (fileHandle && fileHandle.name) || '';
+  const isLinked = !!(fileHandle && autoSaveReady);
+
+  let linkedNotice = '';
+  if(isLinked){
+    linkedNotice = '<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+      + '<div>'
+      +   '<div style="font-weight:800;font-size:13px;color:#166534;display:flex;align-items:center;gap:6px">'
+      +     appIcon('check-circle', 15) + ' ملف الحفظ الرئيسي مرتبط ونشط حالياً' + (savedName ? ' («' + esc(savedName) + '»)' : '')
+      +   '</div>'
+      +   '<div style="font-size:11.5px;color:#15803d;margin-top:2px">كل تغيير يُحفظ فيه تلقائياً. يمكنك أيضاً تأكيد كتابة البيانات فيه الآن:</div>'
+      + '</div>'
+      + '<button type="button" class="btn btn-primary btn-sm" id="btn_modal_save_linked_now" style="font-weight:700;padding:6px 12px;white-space:nowrap">'
+      +   appIcon('save', 13) + ' تحديث الملف المرتبط فوراً'
+      + '</button>'
+      + '</div>';
+  } else if(savedName){
+    linkedNotice = '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;margin-bottom:12px">'
+      + '<div style="font-weight:700;font-size:12.5px;color:#92400e;display:flex;align-items:center;gap:6px">'
+      +   appIcon('info', 14) + ' كان هناك ملف مرتبط سابقاً: «<b>' + esc(savedName) + '</b>»'
+      + '</div>'
+      + '<div style="font-size:11.5px;color:#b45309;margin-top:2px">يمكنك اختياره عبر زر «تحديث ملف سابق» بالأسفل لزيادة التعديلات عليه وإعادة تفعيل الحفظ به.</div>'
+      + '</div>';
+  }
+
+  const modalHTML = '<div style="text-align:right;direction:rtl;line-height:1.6">'
+    + linkedNotice
+    + '<p style="font-size:13px;color:var(--text);margin:0 0 12px;font-weight:700">'
+    +   'اختر الطريقة المناسبة لحفظ وتصدير بيانات التطبيق:'
+    + '</p>'
+    + '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">'
+    +   '<button type="button" class="btn btn-primary" id="btn_modal_opt_update_file" style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-radius:10px;text-align:right;cursor:pointer">'
+    +     '<div style="display:flex;align-items:center;gap:12px">'
+    +       appIcon('refresh', 24)
+    +       '<div>'
+    +         '<div style="font-size:14px;font-weight:800">تحديث ملف حفظ سابق (موصى به)</div>'
+    +         '<div style="font-size:11.5px;opacity:0.92;font-weight:600">الاتصال بملفك السابق وإضافة التعديلات والبيانات عليه دون حفظ ملفات مكررة، وإعادة ربطه بالحفظ التلقائي.</div>'
+    +       '</div>'
+    +     '</div>'
+    +     appIcon('chevron-left', 16)
+    +   '</button>'
+    +   '<button type="button" class="btn btn-outline" id="btn_modal_opt_create_file" style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-radius:10px;text-align:right;border-width:2px;cursor:pointer">'
+    +     '<div style="display:flex;align-items:center;gap:12px">'
+    +       appIcon('download', 24)
+    +       '<div>'
+    +         '<div style="font-size:14px;font-weight:800;color:var(--text)">حفظ وتنزيل كملف جديد منفصل</div>'
+    +         '<div style="font-size:11.5px;color:var(--muted);font-weight:600">إنشاء وتنزيل ملف نسخة احتياطية جديد بالاسم وتاريخ اليوم في مجلد التنزيلات (Downloads).</div>'
+    +       '</div>'
+    +     '</div>'
+    +     appIcon('chevron-left', 16)
+    +   '</button>'
+    + '</div>'
+    + '<div class="modal-actions" style="margin-top:10px">'
+    +   '<button class="btn" id="btn_modal_cancel_save_opt" style="width:100%">إلغاء</button>'
+    + '</div>'
+    + '</div>';
+
+  openModal('💾 حفظ وتصدير ملف البيانات الرئيسي', modalHTML);
+
+  if($('#btn_modal_save_linked_now')){
+    $('#btn_modal_save_linked_now').onclick = async () => {
+      closeModal();
+      const ok = await writeToFile();
+      if(ok){
+        showToastMessage('💾 تم حفظ وتحديث الملف المرتبط بنجاح.');
+      } else {
+        alert('تعذّر حفظ الملف، يرجى إعادة اختيار وتحديث الملف.');
+        updateExistingSaveFile();
+      }
+    };
+  }
+
+  if($('#btn_modal_opt_update_file')){
+    $('#btn_modal_opt_update_file').onclick = () => {
+      closeModal();
+      updateExistingSaveFile();
+    };
+  }
+
+  if($('#btn_modal_opt_create_file')){
+    $('#btn_modal_opt_create_file').onclick = () => {
+      closeModal();
+      executeActualBackupDownload();
+    };
+  }
+
+  if($('#btn_modal_cancel_save_opt')){
+    $('#btn_modal_cancel_save_opt').onclick = closeModal;
+  }
+}
+
+function executeActualBackupDownload(){
+  // النسخة الاحتياطية الكاملة تحتفظ بكافة البوتات لتمكين استعادتها
+  downloadBlob(JSON.stringify(state, null, 2), 'نسخة_احتياطية_Daftar_' + new Date().toISOString().slice(0,10) + '.json', 'application/json', {
+    caption: 'نسخة احتياطية كاملة لتطبيق دفتر'
+  });
+}
+
+function exportBackup(){
+  openSaveExportOptionsModal();
+}
+
+async function saveToFile(){
+  if(fileHandle && autoSaveReady){
+    const ok = await writeToFile();
+    if(ok){
+      showToastMessage('💾 تم حفظ وتحديث الملف بنجاح.');
+      return;
+    }
+  }
+  openSaveExportOptionsModal();
 }
 
 async function openFromFile(){
@@ -7463,11 +7901,6 @@ async function openFromFile(){
     }
   }
   $('#importFile').click();
-}
-
-function exportBackup(){
-  // النسخة الاحتياطية الكاملة تحتفظ بكافة البوتات لتمكين استعادتها
-  downloadBlob(JSON.stringify(state, null, 2), 'نسخة_احتياطية_Daftar_' + new Date().toISOString().slice(0,10) + '.json', 'application/json');
 }
 function importArchiveMonth(file){
   const reader = new FileReader();
@@ -8091,6 +8524,87 @@ function scheduleAutoSave(){
   }, 800);
 }
 
+/* نافذة تفعيل أو إعادة ربط ملف الحفظ التلقائي */
+function openAutoSaveReconnectModal(){
+  const savedName = localStorage.getItem('autoSaveFileName') || '';
+  const modalHTML = '<div style="text-align:right;direction:rtl;line-height:1.6">'
+    + '<p style="font-size:13px;color:var(--text);margin-top:0">'
+    +   'اختر كيف ترغب في توصيل وتفعيل الحفظ التلقائي في ملف على جهازك:'
+    + '</p>'
+    + '<div style="display:flex;flex-direction:column;gap:10px;margin:14px 0">'
+    +   '<button type="button" class="btn btn-primary" id="btn_autosave_link_existing" style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-radius:10px;text-align:right;cursor:pointer">'
+    +     '<div style="display:flex;align-items:center;gap:12px">'
+    +       appIcon('refresh', 24)
+    +       '<div>'
+    +         '<div style="font-size:14px;font-weight:800">تحديث وربط ملف سابق (موصى به)</div>'
+    +         '<div style="font-size:11.5px;opacity:0.92;font-weight:600">اختيار ملفك المحفوظ سابقاً' + (savedName ? ' («' + esc(savedName) + '»)' : '') + ' لزيادة التعديلات عليه وتوصيل الحفظ التلقائي به دون إنشاء ملفات مكررة.</div>'
+    +       '</div>'
+    +     '</div>'
+    +     appIcon('chevron-left', 16)
+    +   '</button>'
+    +   '<button type="button" class="btn btn-outline" id="btn_autosave_create_new" style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-radius:10px;text-align:right;border-width:2px;cursor:pointer">'
+    +     '<div style="display:flex;align-items:center;gap:12px">'
+    +       appIcon('plus', 24)
+    +       '<div>'
+    +         '<div style="font-size:14px;font-weight:800;color:var(--text)">إنشاء وتحديد ملف جديد</div>'
+    +         '<div style="font-size:11.5px;color:var(--muted);font-weight:600">تحديد موقع واسم لإنشاء ملف حفظ JSON جديد على جهازك.</div>'
+    +       '</div>'
+    +     '</div>'
+    +     appIcon('chevron-left', 16)
+    +   '</button>'
+    + '</div>'
+    + '<div class="modal-actions" style="margin-top:10px">'
+    +   '<button class="btn" onclick="closeModal()">إلغاء</button>'
+    + '</div>'
+    + '</div>';
+
+  openModal('🔗 تفعيل وربط الحفظ التلقائي في ملف', modalHTML);
+
+  if($('#btn_autosave_link_existing')){
+    $('#btn_autosave_link_existing').onclick = () => {
+      closeModal();
+      updateExistingSaveFile();
+    };
+  }
+
+  if($('#btn_autosave_create_new')){
+    $('#btn_autosave_create_new').onclick = () => {
+      closeModal();
+      createNewAutoSaveFile();
+    };
+  }
+}
+
+async function createNewAutoSaveFile(){
+  try{
+    const handle = await window.showSaveFilePicker({
+      suggestedName: 'بيانات_تطبيق_دفتر.json',
+      types: [{ description: 'JSON File', accept: { 'application/json': ['.json'] } }]
+    });
+    if(!handle) return;
+    fileHandle = handle;
+    try{
+      if(handle.requestPermission) await handle.requestPermission({ mode: 'readwrite' });
+    }catch(e){}
+    const ok = await writeToFile();
+    if(ok){
+      await idbSet('fileHandle', fileHandle);
+      try{ localStorage.setItem('autoSaveFileName', handle.name || 'بيانات_تطبيق_دفتر.json'); }catch(e){}
+      autoSaveReady = true;
+      updateAutoSaveStatus();
+      showToastMessage('✅ تم إنشاء وربط ملف الحفظ التلقائي بنجاح.');
+    } else {
+      fileHandle = null;
+      await idbDel('fileHandle');
+      updateAutoSaveStatus();
+      alert('تعذرت الكتابة في الملف المختار.');
+    }
+  }catch(e){
+    if(e && e.name === 'AbortError') return;
+    console.error(e);
+  }
+}
+
 /* تفعيل الحفظ التلقائي مع المعالجة الذكية للمقابض التالفة وإعادة التوجيه لاختيار ملف جديد */
 async function enableAutoSave(forceNewPicker = false){
   if(!autoSaveSupported()){
@@ -8119,47 +8633,17 @@ async function enableAutoSave(forceNewPicker = false){
       }
     }
 
-    // 2. إذا لم يكن هناك مقبض سابق أو فشلت الكتابة للمقبض القديم (تلف المقبض): نطلب اختيار ملف جديد فوراً
-    if(!writeSuccess){
-      try{
-        handle = await window.showSaveFilePicker({
-          suggestedName: 'بيانات_تطبيق_دفتر.json',
-          types: [{ description: 'JSON File', accept: { 'application/json': ['.json'] } }]
-        });
-      }catch(pickErr){
-        if(pickErr && pickErr.name === 'AbortError'){
-          updateAutoSaveStatus();
-          return;
-        }
-        throw pickErr;
-      }
-
-      if(!handle){
-        updateAutoSaveStatus();
-        return;
-      }
-
-      fileHandle = handle;
-      try{
-        if(handle.requestPermission) await handle.requestPermission({ mode: 'readwrite' });
-      }catch(e){}
-
-      writeSuccess = await writeToFile();
-      if(!writeSuccess){
-        // إذا تعذرت الكتابة حتى مع الملف المختار حديثاً (بسبب قيود نظام التشغيل على أندرويد):
-        fileHandle = null;
-        await idbDel('fileHandle');
-        updateAutoSaveStatus();
-        alert('⚠️ تعذّرت الكتابة المباشرة للملف على هذا المتصفح/الجهاز (بسبب قيود نظام التشغيل على حفظ الملفات التلقائي).\n\n💡 لا تقلق: بياناتك وبوتاتك محفوظة بالكامل وبشكل دائم داخل المتصفح وقاعدة بيانات الذاكرة الدائمة (IndexedDB) المقاومة للمسح، ويمكنك تنزيل نسخة احتياطية من زر «💾 حفظ نسخة احتياطية» متى أردت.');
-        return;
-      }
+    if(writeSuccess){
+      await idbSet('fileHandle', fileHandle);
+      try{ localStorage.setItem('autoSaveFileName', fileHandle.name || 'بيانات_تطبيق_دفتر.json'); }catch(e){}
+      autoSaveReady = true;
+      updateAutoSaveStatus();
+      showToastMessage('✅ تم تفعيل وتنشيط الحفظ التلقائي في الملف بنجاح.');
+      return;
     }
 
-    // نجحت العملية!
-    await idbSet('fileHandle', fileHandle);
-    autoSaveReady = true;
-    updateAutoSaveStatus();
-    showToastMessage('✅ تم تفعيل الحفظ التلقائي في الملف بنجاح.');
+    // 2. إذا لم يكن هناك مقبض سابق أو فشلت صلاحية القديم: عرض خيارات التحديث أو الإنشاء
+    openAutoSaveReconnectModal();
   }catch(e){
     if(e && e.name === 'AbortError') return;
     fileHandle = null;
@@ -8184,22 +8668,23 @@ function updateAutoSaveStatus(){
   const dis = $('#disableAutoSaveBtn');
   if(!badge && !statusEl) return;
   let badgeText, badgeCls, html;
+  const savedName = localStorage.getItem('autoSaveFileName') || (fileHandle && fileHandle.name) || '';
   if(!autoSaveSupported()){
     badgeText = '💾 ملف: غير مدعوم';
     badgeCls = 'as-off';
     html = '⚠️ الحفظ التلقائي في ملف غير مدعوم في هذا المتصفح (يتطلب Chrome/Edge). لكن الحفظ التلقائي الآمن داخل المتصفح وقاعدة IndexedDB مفعّل دائماً.';
   } else if(fileHandle && autoSaveReady){
-    badgeText = '💾 حفظ تلقائي: مفعّل';
+    badgeText = '💾 حفظ تلقائي: مفعّل' + (savedName ? ' (' + savedName + ')' : '');
     badgeCls = 'as-on';
-    html = '✅ الحفظ التلقائي مفعّل - كل تغيير يُحفظ تلقائياً وفورياً في الملف الذي اخترته على جهازك.';
+    html = '✅ الحفظ التلقائي مفعّل - كل تغيير يُحفظ تلقائياً وفورياً في ملف «' + (savedName || 'الحفظ') + '» على جهازك.';
   } else if(fileHandle && !autoSaveReady){
     badgeText = '🔗 اضغط لتفعيل الحفظ';
     badgeCls = 'as-off';
-    html = 'يوجد ملف محفوظ لكن الصلاحية تحتاج إعادة تنشيط. اضغط هنا أو على المفتاح لتنشيطها.';
+    html = 'يوجد ملف حفظ سابق' + (savedName ? ' («' + savedName + '»)' : '') + ' لكن الصلاحية تحتاج إعادة تنشيط. اضغط هنا أو على «تحديث ملف سابق» لتنشيطها وزيادة التعديلات.';
   } else {
     badgeText = '💾 حفظ تلقائي: غير مفعّل';
     badgeCls = 'as-off';
-    html = 'الحفظ التلقائي في ملف غير مفعّل. اضغط لتفعيل الحفظ واختر ملفاً على هاتفك.';
+    html = 'الحفظ التلقائي في ملف غير مفعّل. اضغط لتفعيل الحفظ واختر ملفك السابق أو أنشئ ملفاً جديداً.';
   }
   if(badge){ badge.textContent = badgeText; badge.className = 'autosave-status ' + badgeCls; }
   if(statusEl){ statusEl.textContent = html; }
@@ -8216,8 +8701,8 @@ function maybePromptAutoSave(){
   if(!autoSaveSupported()) return;
   try{ if(localStorage.getItem(AUTOSAVE_FLAG) === '1') return; }catch(e){ return; }
   openModal('🔗 فعّل الحفظ التلقائي في ملف',
-    '<p class="muted" style="margin-top:0">لضمان عدم فقدان البيانات حتى لو مُسحت بيانات المتصفح، اختر ملفاً على هاتفك يُحفظ فيه كل شيء تلقائياً.</p>'
-    + '<div class="modal-actions"><button class="btn" id="prompt_yes">اختيار ملف</button><button class="btn btn-outline" id="prompt_later">لاحقاً</button></div>');
+    '<p class="muted" style="margin-top:0">لضمان عدم فقدان البيانات حتى لو مُسحت بيانات المتصفح، اختر ملفاً على جهازك يُحفظ فيه كل شيء تلقائياً دون تكرار الملفات.</p>'
+    + '<div class="modal-actions"><button class="btn btn-primary" id="prompt_yes">توصيل ملف حفظ</button><button class="btn btn-outline" id="prompt_later">لاحقاً</button></div>');
   $('#prompt_yes').onclick = () => { closeModal(); enableAutoSave(); };
   $('#prompt_later').onclick = () => { closeModal(); try{ localStorage.setItem(AUTOSAVE_FLAG, '1'); }catch(e){} };
 }
@@ -8232,6 +8717,7 @@ async function initAutoSave(){
     if(handle){
       fileHandle = handle;
       autoSaveReady = false;
+      try{ localStorage.setItem('autoSaveFileName', handle.name || 'بيانات_تطبيق_دفتر.json'); }catch(e){}
       // نتحقق من الصلاحية دون استدعاء طلب منبثق لمنع خطأ SecurityError
       try{
         if(handle.queryPermission){
@@ -11302,6 +11788,34 @@ function bindEvents(){
     $('#importSingleMonthInput').onchange = (e) => {
       if(e.target.files && e.target.files[0]) importSingleArchiveMonth(e.target.files[0]);
       e.target.value = '';
+    };
+  }
+  if($('#updateExistingFileBtn')) $('#updateExistingFileBtn').onclick = () => updateExistingSaveFile();
+  if($('#updateFileFallbackInput')) {
+    $('#updateFileFallbackInput').onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if(!file) return;
+      try {
+        const text = await file.text();
+        const fileData = JSON.parse(text);
+        if(!fileData || typeof fileData !== 'object' || (!fileData.lessons && !fileData.students && !fileData.appTitle)){
+          throw new Error('الملف المحدد ليس ملف بيانات صالح لتطبيق دفتر.');
+        }
+        const { mergedState, stats } = mergeFullState(fileData, state);
+        state = mergedState;
+        saveState(true);
+        renderAll();
+        // تنزيل الملف المحدث بنفس الاسم لبيئة المتصفحات التي لا تدعم File System Access المباشر
+        const jsonStr = JSON.stringify(state, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        await downloadBlob(blob, file.name || 'daftar-data.json', 'تحديث ملف حفظ سابق');
+        showToastMessage(`✅ تم تحديث ملف الحفظ بنجاح! (+${stats.lessonsUpdated} درس محدث، +${stats.lessonsAdded} درس جديد)`);
+      } catch(err){
+        console.error('Update fallback error:', err);
+        alert('تعذر تحديث الملف: ' + (err.message || 'خطأ غير معروف'));
+      } finally {
+        e.target.value = '';
+      }
     };
   }
   if($('#openFileBtn')) $('#openFileBtn').onclick = openFromFile;

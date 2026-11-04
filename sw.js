@@ -1,4 +1,4 @@
-const CACHE = 'daftar-v41-rev11';
+const CACHE = 'daftar-v41-rev12';
 const ASSETS = ['./', './index.html', './app.js', './styles.css', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
