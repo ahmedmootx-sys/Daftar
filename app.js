@@ -252,29 +252,46 @@ function hexToRgba(hex, alpha){
 
 function isPresentStatus(statusId, statuses){
   if(!statusId) return false;
+  if(statusId === 'st_done' || statusId === 'present' || statusId === 1 || statusId === '1') return true;
   const list = statuses || (typeof state !== 'undefined' && state.settings && state.settings.statuses) || [];
   const s = list.find(x => x.id === statusId);
   if(s){
     if(s.type === 'present') return true;
     if(s.type === 'apology' || s.type === 'absent') return false;
+    const l = (s.label || '').trim();
+    if(l.includes('حضور') || l.includes('تم') || l.includes('حاضر')) return true;
   }
   return statusId === 'st_done';
 }
 
 function isApologyStatus(statusId, statuses){
   if(!statusId) return false;
+  if(statusId === 'st_apology' || statusId === 'apology' || statusId === 'late' || statusId === 2 || statusId === '2') return true;
   const list = statuses || (typeof state !== 'undefined' && state.settings && state.settings.statuses) || [];
   const s = list.find(x => x.id === statusId);
   if(s){
     if(s.type === 'apology') return true;
     if(s.type === 'present' || s.type === 'absent') return false;
+    const l = (s.label || '').trim();
+    if(l.includes('اعتذار') || l.includes('عذر')) return true;
   }
   return statusId === 'st_apology';
 }
 
 function isAbsentStatus(statusId, statuses){
   if(!statusId) return false;
-  return !isPresentStatus(statusId, statuses);
+  if(statusId === 'st_noanswer' || statusId === 'absent' || statusId === 3 || statusId === '3') return true;
+  if(isPresentStatus(statusId, statuses)) return false;
+  if(isApologyStatus(statusId, statuses)) return false;
+  const list = statuses || (typeof state !== 'undefined' && state.settings && state.settings.statuses) || [];
+  const s = list.find(x => x.id === statusId);
+  if(s){
+    if(s.type === 'absent') return true;
+    if(s.type === 'present' || s.type === 'apology') return false;
+    const l = (s.label || '').trim();
+    if(l.includes('غياب') || l.includes('غائب') || l.includes('لم يرد')) return true;
+  }
+  return statusId === 'st_noanswer';
 }
 
 const $  = (s) => document.querySelector(s);
@@ -291,8 +308,14 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v41';
+const APP_VERSION = 'v42';
 const CHANGELOG = {
+  v42: [
+    '💾 حفظ تلقائي لحظي ومباشر في الملف: ربط فوري وشامل لملف الحفظ بمجرد اختياره أو فتحه، مع تسجيل وحفظ فوري لكافة التعديلات والحضور والدرجات والحقول في الملف المرتبط لحظة بلحظة دون أي تأخير أو فقدان للبيانات مع طابور كتابة مباشر وآمن ضد التعارض',
+    '🔄 إصلاح دمج ومشاركة الحضور (QR وملف): معالجة مشكلة ظهور عدد الحاضرين صفر واعتماد حضور الطلاب فور مسح الأكواد ومطابقة حالات الحضور بنظام «الحاضر يغلب»، مع دعم استعادة السجلات وإضافة الطلاب الجدد تلقائياً',
+    '📅 تحديد ومطابقة تلقائية ذكية ليوم الدرس: تحديد حصة اليوم تلقائياً عند فتح نافذة مشاركة الحضور وعند الاستيراد والدمج، ونقل الحضور والأعضاء الجدد بدقة وسلاسة بين المعلمين في نفس اليوم',
+    '🎯 دقة خيارات الحالات في الجداول: إصلاح تحديد خيارات الحالات ومنع ازدواجية خيار التحديد (selected) عند استخدام الحالات المخصصة، وتعرف تلقائي دقيق على حالات الغياب المخصصة'
+  ],
   v41: [
     '🔢 كتابة عدد صفوف الصفحة يدوياً: إمكانية كتابة أي رقم مخصص لعدد الطلاب المعروضين في الصفحة الواحدة في الدروس التي تزيد عن 25 طالباً',
     '📊 تقارير مخصصة لطلاب محددين (شهري وشامل): خيارات فلترة ذكية لإنشاء وتصدير تقرير الشهر والتقرير الشامل للحاضرين فقط أو اختيار وتحديد طلاب معينين بالاسم (PDF / Excel) في الدروس والشهور المؤرشفة',
@@ -953,15 +976,15 @@ function saveState(immediate = false){
     clearTimeout(stateSaveTimer);
     doLocalStorageSave();
     doIdbSave();
-    scheduleAutoSave();
+    scheduleAutoSave(true);
     return;
   }
   clearTimeout(stateSaveTimer);
   stateSaveTimer = setTimeout(() => {
     doLocalStorageSave();
     doIdbSave();
-    scheduleAutoSave();
-  }, 250);
+    scheduleAutoSave(false);
+  }, 80);
 }
 window.addEventListener('beforeunload', () => saveState(true));
 window.addEventListener('pagehide', () => saveState(true));
@@ -4319,11 +4342,27 @@ function renderLessonDetail(){
 }
 
 function statusSelectHTML(studentId, sessionId, current, archIdx, statuses){
-  const sd = statuses || state.settings.statuses;
+  const sd = statuses || state.settings.statuses || [];
   let cls = 'status-select s-empty';
   let inlineStyle = '';
+  let matchedStatusId = null;
+
   if(current){
-    const sObj = sd ? sd.find(x => x.id === current) : null;
+    const exact = sd.find(x => x.id === current);
+    if(exact){
+      matchedStatusId = exact.id;
+    } else if(isPresentStatus(current, sd)){
+      const def = sd.find(x => x.id === 'st_done') || sd.find(x => x.type === 'present') || sd[0];
+      if(def) matchedStatusId = def.id;
+    } else if(isApologyStatus(current, sd)){
+      const def = sd.find(x => x.id === 'st_apology') || sd.find(x => x.type === 'apology');
+      if(def) matchedStatusId = def.id;
+    } else if(isAbsentStatus(current, sd)){
+      const def = sd.find(x => x.id === 'st_noanswer') || sd.find(x => x.type === 'absent');
+      if(def) matchedStatusId = def.id;
+    }
+
+    const sObj = sd.find(x => x.id === (matchedStatusId || current));
     if(sObj && sObj.color){
       cls = 'status-select s-custom';
       inlineStyle = ' style="background:' + hexToRgba(sObj.color, 0.15) + ';border-color:' + hexToRgba(sObj.color, 0.4) + ';color:' + sObj.color + ';"';
@@ -4339,7 +4378,8 @@ function statusSelectHTML(studentId, sessionId, current, archIdx, statuses){
   }
   let opts = '<option value="">-</option>';
   sd.forEach(s => {
-    opts += '<option value="'+esc(s.id)+'"' + (s.id===current?' selected':'') + '>'+esc(s.label)+'</option>';
+    const isSelected = (s.id === matchedStatusId);
+    opts += '<option value="'+esc(s.id)+'"' + (isSelected?' selected':'') + '>'+esc(s.label)+'</option>';
   });
   const archAttr = (archIdx !== undefined && archIdx !== null) ? ' data-arch="'+archIdx+'"' : '';
   return '<select class="'+cls+'"'+inlineStyle+' data-act="status"'+archAttr+' data-sid="'+studentId+'" data-ssid="'+sessionId+'">'+opts+'</select>';
@@ -5309,6 +5349,7 @@ function renderArchExamsTable(a, idx, displayStudents){
 
 /* ---------- ⚡ وضع الأداء القياسي للهواتف الضعيفة ---------- */
 function applyLiteModeUI(){
+  if(!document.body) return;
   if(state && state.settings && state.settings.liteMode){
     document.body.classList.add('lite-mode');
   } else {
@@ -7257,7 +7298,7 @@ function getExportBadgeInfo(filename) {
   return { text: 'ملف', bg: '#475569' };
 }
 
-async function executeActualDownload(content, filename, mime) {
+async function executeActualDownload(content, filename, mime, opts = {}) {
   /* أولوية: File System Access API (يخلي المستخدم يختار المكان) */
   if ('showSaveFilePicker' in window) {
     try {
@@ -7267,6 +7308,13 @@ async function executeActualDownload(content, filename, mime) {
       const writable = await handle.createWritable();
       await writable.write(content);
       await writable.close();
+      if(opts.isAutoSaveTarget || (filename.endsWith('.json') && (filename.includes('نسخة_احتياطية') || filename.includes('Daftar') || filename.includes('بيانات') || filename.includes('daftar')))){
+        fileHandle = handle;
+        autoSaveReady = true;
+        try{ await idbSet('fileHandle', handle); }catch(e){}
+        try{ localStorage.setItem('autoSaveFileName', handle.name || filename); }catch(e){}
+        updateAutoSaveStatus();
+      }
       showToastMessage('✅ تم حفظ الملف: ' + filename);
       return;
     } catch (e) {
@@ -7358,7 +7406,7 @@ function openExportShareModal(content, filename, mime, opts = {}) {
           return;
         }
         closeModal();
-        await executeActualDownload(content, filename, mime);
+        await executeActualDownload(content, filename, mime, opts);
       }
     };
   }
@@ -7366,7 +7414,7 @@ function openExportShareModal(content, filename, mime, opts = {}) {
   if ($('#btn_modal_save_local')) {
     $('#btn_modal_save_local').onclick = async () => {
       closeModal();
-      await executeActualDownload(content, filename, mime);
+      await executeActualDownload(content, filename, mime, opts);
     };
   }
 
@@ -7385,7 +7433,7 @@ async function downloadBlob(content, filename, mime, opts = {}) {
   }
 
   /* وإلا حفظ وتنزيل في الجهاز مباشرةً (مثل متصفحات الكمبيوتر) */
-  await executeActualDownload(content, filename, mime);
+  await executeActualDownload(content, filename, mime, opts);
 }
 
 
@@ -7867,7 +7915,8 @@ function openSaveExportOptionsModal(){
 function executeActualBackupDownload(){
   // النسخة الاحتياطية الكاملة تحتفظ بكافة البوتات لتمكين استعادتها
   downloadBlob(JSON.stringify(state, null, 2), 'نسخة_احتياطية_Daftar_' + new Date().toISOString().slice(0,10) + '.json', 'application/json', {
-    caption: 'نسخة احتياطية كاملة لتطبيق دفتر'
+    caption: 'نسخة احتياطية كاملة لتطبيق دفتر',
+    isAutoSaveTarget: true
   });
 }
 
@@ -7895,6 +7944,21 @@ async function openFromFile(){
       const file = await handle.getFile();
       const text = await file.text();
       applyLoadedData(JSON.parse(text));
+      try{
+        let perm = 'granted';
+        if(handle.requestPermission){
+          perm = await handle.requestPermission({ mode: 'readwrite' });
+        }
+        if(perm === 'granted'){
+          fileHandle = handle;
+          autoSaveReady = true;
+          await idbSet('fileHandle', handle);
+          localStorage.setItem('autoSaveFileName', file.name || handle.name || 'بيانات_تطبيق_دفتر.json');
+          updateAutoSaveStatus();
+          saveState(true);
+          showToastMessage('🔗 تم فتح الملف وتوصيل الحفظ التلقائي اللحظي به بنجاح.');
+        }
+      }catch(permErr){}
       return;
     }catch(e){
       if(e && e.name === 'AbortError') return;
@@ -8499,29 +8563,50 @@ function autoSaveSupported(){
   return ('showSaveFilePicker' in window) && ('indexedDB' in window);
 }
 
-/* كتابة البيانات الحية في الملف المباشر (مع الحفاظ الكامل على البوتات والأرشيف) */
-async function writeToFile(){
+let isWritingToFile = false;
+let writePending = false;
+
+/* كتابة البيانات الحية في الملف المباشر لحظياً وبأعلى سرعة مع حماية تامة من التعارض */
+async function writeToFile(immediate = false){
   if(!fileHandle) return false;
+  if(isWritingToFile){
+    writePending = true;
+    return true;
+  }
+  isWritingToFile = true;
   try{
+    const dataToWrite = JSON.stringify(state, null, 2);
     const writable = await fileHandle.createWritable();
-    await writable.write(JSON.stringify(state, null, 2));
+    await writable.write(dataToWrite);
     await writable.close();
     autoSaveReady = true;
+    updateAutoSaveStatus();
     return true;
   }catch(e){
-    console.warn('writeToFile failed:', e);
-    autoSaveReady = false;
+    console.warn('writeToFile error:', e);
+    if(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')){
+      autoSaveReady = false;
+      updateAutoSaveStatus();
+    }
     return false;
+  }finally{
+    isWritingToFile = false;
+    if(writePending){
+      writePending = false;
+      writeToFile(true);
+    }
   }
 }
 
-function scheduleAutoSave(){
-  if(!fileHandle || !autoSaveReady) return;
+function scheduleAutoSave(immediate = false){
+  if(!fileHandle) return;
   clearTimeout(autoSaveTimer);
-  autoSaveTimer = setTimeout(async () => {
-    const ok = await writeToFile();
-    if(!ok) updateAutoSaveStatus();
-  }, 800);
+  if(immediate){
+    writeToFile(true);
+    return;
+  }
+  // saveState يقوم بالمزامنة الدقيقة (80ms)، وبالتالي يتم الحفظ في الملف فوراً دون تأخير إضافي
+  writeToFile(false);
 }
 
 /* نافذة تفعيل أو إعادة ربط ملف الحفظ التلقائي */
@@ -9803,8 +9888,9 @@ function compressAttendancePayloadForQR(payload) {
   const stList = (payload.students || []).map(st => {
     const rec = (payload.records && payload.records[st.id] && payload.records[st.id][sessId]) || {};
     let sVal = 0;
-    if (rec.status === 'present' || rec.status === 'st_done') sVal = 1;
-    else if (rec.status === 'late') sVal = 2;
+    if (rec.status === 'present' || rec.status === 'st_done' || isPresentStatus(rec.status, payload.statuses)) sVal = 1;
+    else if (rec.status === 'st_apology' || isApologyStatus(rec.status, payload.statuses)) sVal = 2;
+    else if (rec.status === 'st_noanswer' || isAbsentStatus(rec.status, payload.statuses)) sVal = 3;
     else if (rec.status) sVal = rec.status;
 
     if (rec.note) {
@@ -9849,14 +9935,17 @@ function normalizeAttendancePayload(p) {
 
       students.push({ id: stId, name: stName, phone: stPhone });
 
-      let status = 'present';
-      if (rawStatus === 1 || rawStatus === 'present' || rawStatus === '1') status = 'present';
-      else if (rawStatus === 0 || rawStatus === 'absent' || rawStatus === '0') status = 'absent';
-      else if (rawStatus === 2 || rawStatus === 'late' || rawStatus === '2') status = 'late';
+      let status = '';
+      if (rawStatus === 1 || rawStatus === '1' || rawStatus === 'present' || rawStatus === 'st_done') status = 'st_done';
+      else if (rawStatus === 2 || rawStatus === '2' || rawStatus === 'late' || rawStatus === 'apology' || rawStatus === 'st_apology') status = 'st_apology';
+      else if (rawStatus === 3 || rawStatus === '3' || rawStatus === 'absent' || rawStatus === 'st_noanswer') status = 'st_noanswer';
+      else if (rawStatus === 0 || rawStatus === '0') status = '';
       else if (typeof rawStatus === 'string') status = rawStatus;
 
       if (!records[stId]) records[stId] = {};
-      records[stId][sessId] = { status: status, note: note };
+      if (status || note) {
+        records[stId][sessId] = { status: status, note: note };
+      }
     });
 
     return {
@@ -9914,6 +10003,7 @@ function createAttendanceTransferPayload(lesson, sessionId, scope = 'single_sess
 
   const allStudents = lesson.students || [];
   const targetStudents = studentSlice || allStudents;
+  const eff = effectiveStatuses(lesson);
 
   targetStudents.forEach(st => {
     const stRec = lesson.records && lesson.records[st.id];
@@ -9932,7 +10022,7 @@ function createAttendanceTransferPayload(lesson, sessionId, scope = 'single_sess
 
   const payload = {
     type: 'daftar-attendance-transfer',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     lessonId: lesson.lessonId || lesson.id,
     lessonName: lesson.lessonName || lesson.name,
@@ -9941,7 +10031,18 @@ function createAttendanceTransferPayload(lesson, sessionId, scope = 'single_sess
     scope: isSingle ? 'single_session' : 'all_sessions',
     session: isSingle ? targetSessions[0] : null,
     sessions: targetSessions,
-    students: targetStudents.map(st => ({ id: st.id, name: st.name, phone: st.phone || '' })),
+    statuses: eff,
+    students: targetStudents.map(st => ({
+      id: st.id,
+      name: st.name,
+      phone: st.phone || '',
+      guardianPhone: st.guardianPhone || '',
+      extraPhones: st.extraPhones || [],
+      guardianExtraPhones: st.guardianExtraPhones || [],
+      address: st.address || '',
+      groupId: st.groupId || '',
+      notes: st.notes || st.profileNotes || ''
+    })),
     records: filteredRecords
   };
 
@@ -9965,6 +10066,15 @@ function mergeAttendanceData(targetLesson, payload) {
   }
 
   const eff = effectiveStatuses(targetLesson);
+  const senderStatuses = payload.statuses || [];
+  const senderIsPresent = (stId) => isPresentStatus(stId, senderStatuses) || isPresentStatus(stId, eff);
+  const senderIsApology = (stId) => isApologyStatus(stId, senderStatuses) || isApologyStatus(stId, eff);
+  const senderIsAbsent = (stId) => isAbsentStatus(stId, senderStatuses) || isAbsentStatus(stId, eff);
+
+  const targetPresentId = (eff.find(s => s.type === 'present' || s.id === 'st_done') || { id: 'st_done' }).id;
+  const targetApologyId = (eff.find(s => s.type === 'apology' || s.id === 'st_apology') || { id: 'st_apology' }).id;
+  const targetAbsentId = (eff.find(s => s.type === 'absent' || s.id === 'st_noanswer') || { id: 'st_noanswer' }).id;
+
   const incStudents = payload.students || [];
   const incSessions = payload.sessions || (payload.session ? [payload.session] : []);
   const incRecords = payload.records || {};
@@ -9975,9 +10085,12 @@ function mergeAttendanceData(targetLesson, payload) {
 
   let updatedCount = 0;
   let newPresentCount = 0;
+  let totalPresentTransferred = 0;
   let matchedStudentsCount = 0;
   let newStudentsAddedCount = 0;
   let unmatchedStudents = [];
+
+  const today = todayStr();
 
   // 1. مطابقة الحصص (مرونة تامة مع التوليد التلقائي إن لزم)
   const sessionMap = {};
@@ -9998,12 +10111,20 @@ function mergeAttendanceData(targetLesson, payload) {
       }
     }
 
-    // د) في حال تصدير حصة وحيدة، المطابقة بترتيب الحصة (Index) أو بالحصة الأولى
+    // د) في حال تصدير حصة وحيدة: الأولوية التلقائية لحصة اليوم لنقل الحاضرين في نفس اليوم بدقة
     if (!match && incSessions.length === 1) {
-      if (targetLesson.sessions[inSessIdx]) {
-        match = targetLesson.sessions[inSessIdx];
-      } else if (targetLesson.sessions.length > 0) {
-        match = targetLesson.sessions[0];
+      const targetTodaySess = targetLesson.sessions.find(s => s.date === today);
+      if (targetTodaySess && (!inSess.date || inSess.date === today)) {
+        match = targetTodaySess;
+      } else if (inSess.date) {
+        match = targetLesson.sessions.find(s => s.date === inSess.date);
+      }
+      if (!match) {
+        if (targetLesson.sessions[inSessIdx]) {
+          match = targetLesson.sessions[inSessIdx];
+        } else if (targetLesson.sessions.length > 0) {
+          match = targetLesson.sessions[0];
+        }
       }
     }
 
@@ -10013,7 +10134,7 @@ function mergeAttendanceData(targetLesson, payload) {
       const newSess = {
         id: newSessId,
         label: inSess.label || ('حصة ' + (targetLesson.sessions.length + 1)),
-        date: inSess.date || ''
+        date: inSess.date || today
       };
       targetLesson.sessions.push(newSess);
       match = newSess;
@@ -10048,17 +10169,17 @@ function mergeAttendanceData(targetLesson, payload) {
 
     // د) إن لم يُعثر على الطالب، نضيفه تلقائياً إلى طلاب الدرس الحالي
     if (!match) {
-      const newStId = inSt.id || ('st_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6));
-      const newSt = {
-        id: newStId,
+      const newSt = normalizeStudent({
+        id: inSt.id || uid('s'),
         name: inSt.name || 'طالب جديد',
         phone: inSt.phone || '',
         guardianPhone: inSt.guardianPhone || '',
         extraPhones: inSt.extraPhones || [],
         guardianExtraPhones: inSt.guardianExtraPhones || [],
         address: inSt.address || '',
-        notes: inSt.notes || ''
-      };
+        groupId: inSt.groupId || '',
+        profileNotes: inSt.notes || inSt.profileNotes || ''
+      });
       targetLesson.students.push(newSt);
       match = newSt;
       newStudentsAddedCount++;
@@ -10072,7 +10193,7 @@ function mergeAttendanceData(targetLesson, payload) {
 
   // 3. تطبيق خوارزمية الدمج الذكي (الحاضر يغلب)
   Object.keys(incRecords).forEach(inStId => {
-    const targetStudent = studentMap[inStId];
+    const targetStudent = studentMap[inStId] || targetLesson.students.find(st => st.id === inStId);
     if (!targetStudent) return;
 
     if (!targetLesson.records[targetStudent.id]) {
@@ -10089,10 +10210,22 @@ function mergeAttendanceData(targetLesson, payload) {
 
       if (!incRec.status) return;
 
-      const incIsPresent = isPresentStatus(incRec.status, eff);
+      const incIsPresent = senderIsPresent(incRec.status);
       const curIsPresent = isPresentStatus(curRec.status, eff);
 
+      if (incIsPresent) totalPresentTransferred++;
+
       let shouldUpdate = false;
+      let finalStatus = incRec.status;
+
+      // تحديد الحالة المتوافقة تماماً داخل درس الهدف
+      if (incIsPresent) {
+        finalStatus = targetPresentId;
+      } else if (senderIsApology(incRec.status)) {
+        finalStatus = targetApologyId;
+      } else if (senderIsAbsent(incRec.status)) {
+        finalStatus = targetAbsentId;
+      }
 
       // أ) الوارد حاضر والحالي ليس حاضراً -> يُعتمد حاضراً
       if (incIsPresent && !curIsPresent) {
@@ -10102,6 +10235,7 @@ function mergeAttendanceData(targetLesson, payload) {
       // ب) الحالي فارغ والوارد به حالة -> يُملأ بالحالة الواردة
       else if (!curRec.status && incRec.status) {
         shouldUpdate = true;
+        if (incIsPresent) newPresentCount++;
       }
       // ج) الحفاظ على الملاحظات إن كانت فارغة
       if (!curRec.note && incRec.note) {
@@ -10111,7 +10245,7 @@ function mergeAttendanceData(targetLesson, payload) {
       if (shouldUpdate) {
         targetLesson.records[targetStudent.id][targetSess.id] = {
           ...curRec,
-          status: incRec.status,
+          status: finalStatus,
           note: curRec.note || incRec.note || ''
         };
         updatedCount++;
@@ -10122,6 +10256,7 @@ function mergeAttendanceData(targetLesson, payload) {
   return {
     updatedCount,
     newPresentCount,
+    totalPresentTransferred,
     matchedStudentsCount,
     newStudentsAddedCount,
     unmatchedStudents,
@@ -10138,7 +10273,31 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
   }
 
   const sessions = lesson.sessions || [];
-  const selectedSessionId = defaultSessionId || (sessions[0] ? sessions[0].id : null);
+  const today = todayStr();
+
+  let autoSession = null;
+  if (defaultSessionId) {
+    autoSession = sessions.find(s => s.id === defaultSessionId);
+  }
+  if (!autoSession && today) {
+    autoSession = sessions.find(s => s.date === today);
+  }
+  if (!autoSession && sessions.length > 0) {
+    const sessionsWithRecords = sessions.filter(s => {
+      return Object.values(lesson.records || {}).some(r => r && r[s.id] && r[s.id].status);
+    });
+    if (sessionsWithRecords.length > 0) {
+      autoSession = sessionsWithRecords[sessionsWithRecords.length - 1];
+    } else {
+      const pastOrToday = sessions.filter(s => s.date && s.date <= today);
+      if (pastOrToday.length > 0) {
+        autoSession = pastOrToday[pastOrToday.length - 1];
+      } else {
+        autoSession = sessions[0];
+      }
+    }
+  }
+  const selectedSessionId = autoSession ? autoSession.id : (sessions[0] ? sessions[0].id : null);
   const allStudents = lesson.students || [];
 
   let currentChunkSize = 15;
@@ -10146,7 +10305,15 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
   let currentPayload = null;
 
   const sessionOptions = sessions.length > 0
-    ? sessions.map(s => '<option value="' + s.id + '"' + (s.id === selectedSessionId ? ' selected' : '') + '>' + esc(s.label) + (s.date ? ' (' + s.date + ')' : '') + '</option>').join('')
+    ? sessions.map(s => {
+        const isSel = (s.id === selectedSessionId);
+        const isToday = (s.date === today);
+        return '<option value="' + s.id + '"' + (isSel ? ' selected' : '') + '>'
+          + esc(s.label)
+          + (s.date ? ' (' + s.date + ')' : '')
+          + (isToday ? ' 🌟 [اليوم]' : '')
+          + '</option>';
+      }).join('')
         + '<option value="__all__">📊 كل حصص الشهر دفعة واحدة (' + sessions.length + ' حصة)</option>'
     : '<option value="">لا توجد حصص</option>';
 
@@ -10501,7 +10668,7 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
 function processIncomingAttendancePayload(lesson, payload, isArchive = false, archIdx = null) {
   try {
     const result = mergeAttendanceData(lesson, payload);
-    saveState();
+    saveState(true);
     if (isArchive && archIdx !== null) renderArchiveDetail(archIdx);
     else renderLessonDetail();
     closeModal();
@@ -10528,6 +10695,14 @@ function showMergeSuccessModal(lesson, result) {
       + '</div>'
     : '';
 
+  const presentDisplay = (result.newPresentCount > 0 && result.totalPresentTransferred > result.newPresentCount)
+    ? (result.newPresentCount + ' جديد <span style="font-size:11px;color:#166534;font-weight:700">(' + result.totalPresentTransferred + ' إجمالي)</span>')
+    : (result.newPresentCount > 0
+        ? result.newPresentCount
+        : (result.totalPresentTransferred > 0
+            ? (result.totalPresentTransferred + ' <span style="font-size:11px;color:#166534;font-weight:700">(معتمدون)</span>')
+            : '0'));
+
   const modalHTML = '<div style="text-align:right;direction:rtl;line-height:1.6">'
     + '<div style="text-align:center;margin-bottom:14px">'
     +   '<div style="margin-bottom:8px;color:#15803d">' + appIcon('check-circle', 42) + '</div>'
@@ -10537,8 +10712,8 @@ function showMergeSuccessModal(lesson, result) {
     + addedNotice
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">'
     +   '<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px;text-align:center">'
-    +     '<div style="font-size:11.5px;color:#166534;font-weight:700">' + appIcon('check', 13) + ' حاضرون جدد تم اعتمادهم</div>'
-    +     '<div style="font-size:20px;font-weight:800;color:#15803d;margin-top:2px">' + result.newPresentCount + '</div>'
+    +     '<div style="font-size:11.5px;color:#166534;font-weight:700">' + appIcon('check', 13) + ' حاضرون تم اعتمادهم</div>'
+    +     '<div style="font-size:20px;font-weight:800;color:#15803d;margin-top:2px">' + presentDisplay + '</div>'
     +   '</div>'
     +   '<div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center">'
     +     '<div style="font-size:11.5px;color:var(--text);font-weight:700">' + appIcon('refresh', 13) + ' إجمالي السجلات المحدثة</div>'
@@ -10595,6 +10770,8 @@ function openCameraQRScannerModal(lesson, isArchive = false, archIdx = null) {
   const cumulativeResult = {
     updatedCount: 0,
     newPresentCount: 0,
+    totalPresentTransferred: 0,
+    newStudentsAddedCount: 0,
     matchedStudentsCount: 0,
     unmatchedStudents: [],
     partsCount: 0,
@@ -10707,12 +10884,14 @@ function openCameraQRScannerModal(lesson, isArchive = false, archIdx = null) {
 
     try {
       const res = mergeAttendanceData(lesson, payload);
-      saveState();
+      saveState(true);
       if (isArchive && archIdx !== null) renderArchiveDetail(archIdx);
       else renderLessonDetail();
 
       cumulativeResult.updatedCount += res.updatedCount;
       cumulativeResult.newPresentCount += res.newPresentCount;
+      cumulativeResult.totalPresentTransferred = (cumulativeResult.totalPresentTransferred || 0) + (res.totalPresentTransferred || 0);
+      cumulativeResult.newStudentsAddedCount = (cumulativeResult.newStudentsAddedCount || 0) + (res.newStudentsAddedCount || 0);
       cumulativeResult.matchedStudentsCount += res.matchedStudentsCount;
       (res.unmatchedStudents || []).forEach(u => {
         if (!cumulativeResult.unmatchedStudents.includes(u)) cumulativeResult.unmatchedStudents.push(u);
@@ -10909,7 +11088,7 @@ function addEditingGroup(){
 
 /* ---------- نماذج ---------- */
 /* ---------- اختيار رقم من جهات الاتصال (Contact Picker API) ---------- */
-const CONTACTS_API_SUPPORTED = ('contacts' in navigator) && typeof navigator.contacts.select === 'function';
+const CONTACTS_API_SUPPORTED = (typeof navigator !== 'undefined') && ('contacts' in navigator) && typeof navigator.contacts.select === 'function';
 function contactPickerBtn(inputId){
   if(!CONTACTS_API_SUPPORTED) return '';
   return '<button type="button" class="btn btn-outline btn-picker" data-pick="'+inputId+'" title="اختيار رقم من جهات الاتصال">' + appIcon('book-open', 12) + ' جهات الاتصال</button>';
@@ -12601,6 +12780,10 @@ function bindEvents(){
       const sid = e.target.dataset.id;
       if(!L.records[sid]) L.records[sid] = {};
       L.records[sid]['__note__'] = e.target.value;
+      saveState();
+    }
+    else if(e.target.matches('[data-act="field"]')){
+      clearTimeout(fieldSaveTimer);
       saveState();
     }
     else if(e.target.matches('[data-act="order"]')){
