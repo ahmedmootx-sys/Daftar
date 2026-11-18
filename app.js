@@ -308,8 +308,13 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v42';
+const APP_VERSION = 'v43';
 const CHANGELOG = {
+  v43: [
+    '🟢 خاصية عرض وفلترة الحاضرين فقط: إمكانية تصفية وعرض الطلاب الحاضرين فقط في جدول حضور الدرس وجداول الشهور المؤرشفة بنقرة واحدة عبر زر مخصص (🟢 الحاضرون فقط) أو قائمة تصفية الحضور مع دعم فلترة حصة اليوم أو أي حصة محددة أو نسبة الحضور',
+    '📈 إصلاح ترتيب الطلاب حسب نسبة الحضور: معالجة مشكلة توقف ترتيب الطلاب حسب نسبة الحضور في الدروس النشطة، وإعادة الترتيب التلقائي من الأعلى حضوراً للأقل بنجاح مع ربط دقيق بحالات الحضور والشهور',
+    '📅 اختيار حصة اليوم في دمج ومشاركة الحضور اللحظي: إضافة خيار مباشر لتحديد «اليوم الحالي» في القائمة المنسدلة لمشاركة ودمج الحضور مع الهاتف الآخر بنقرة واحدة وتوليد كود الحصة لحظياً وسلاسة النقل بين الأجهزة'
+  ],
   v42: [
     '💾 حفظ تلقائي لحظي ومباشر في الملف: ربط فوري وشامل لملف الحفظ بمجرد اختياره أو فتحه، مع تسجيل وحفظ فوري لكافة التعديلات والحضور والدرجات والحقول في الملف المرتبط لحظة بلحظة دون أي تأخير أو فقدان للبيانات مع طابور كتابة مباشر وآمن ضد التعارض',
     '🔄 إصلاح دمج ومشاركة الحضور (QR وملف): معالجة مشكلة ظهور عدد الحاضرين صفر واعتماد حضور الطلاب فور مسح الأكواد ومطابقة حالات الحضور بنظام «الحاضر يغلب»، مع دعم استعادة السجلات وإضافة الطلاب الجدد تلقائياً',
@@ -1131,6 +1136,8 @@ let currentArchiveIdx = null;
 let currentArchiveSubtab = 'attendance';
 let archiveFilterQuery = '';
 let archiveGroupFilterQuery = '';
+let lessonAttFilterQuery = 'all';
+let archiveAttFilterQuery = 'all';
 let lastBackPressTime = 0;
 
 let moneyUnlocked = false;
@@ -4081,6 +4088,47 @@ function fastFilterArchiveSearch(){
   });
 }
 
+function renderLessonAttFilter(L, visibleCount){
+  const sel = $('#lessonAttFilter');
+  if(sel && L){
+    const today = todayStr();
+    const todaySess = (L.sessions || []).find(s => s.date === today);
+    let targetSession = todaySess;
+    if(!targetSession && L.sessions && L.sessions.length > 0){
+      const sessionsWithRecords = L.sessions.filter(s => {
+        return Object.values(L.records || {}).some(r => r && r[s.id] && r[s.id].status);
+      });
+      if(sessionsWithRecords.length > 0){
+        targetSession = sessionsWithRecords[sessionsWithRecords.length - 1];
+      } else {
+        targetSession = L.sessions[0];
+      }
+    }
+    const sessionLabel = todaySess ? (' (اليوم: ' + esc(todaySess.label) + ')') : (targetSession ? (' (' + esc(targetSession.label) + ')') : '');
+
+    let opts = '<option value="all"' + (lessonAttFilterQuery === 'all' ? ' selected' : '') + '>👥 كل الطلاب (' + (L.students||[]).length + ')</option>';
+    opts += '<option value="attended"' + (lessonAttFilterQuery === 'attended' ? ' selected' : '') + '>🟢 الحاضرون فقط' + sessionLabel + '</option>';
+    opts += '<option value="attended_month"' + (lessonAttFilterQuery === 'attended_month' ? ' selected' : '') + '>🌟 الحاضرون بالشهر (نسبة > 0%)</option>';
+    opts += '<option value="absent"' + (lessonAttFilterQuery === 'absent' ? ' selected' : '') + '>🔴 الغائبون فقط' + sessionLabel + '</option>';
+    if((L.sessions || []).length > 1){
+      opts += '<optgroup label="حسب حصة معينة:">';
+      L.sessions.forEach(s => {
+        opts += '<option value="session_' + s.id + '"' + (lessonAttFilterQuery === ('session_' + s.id) ? ' selected' : '') + '>حاضرو: ' + esc(s.label) + (s.date ? ' (' + s.date + ')' : '') + '</option>';
+      });
+      opts += '</optgroup>';
+    }
+    sel.innerHTML = opts;
+  }
+  const attToggleBtn = $('#toggleAttendedOnlyBtn');
+  if(attToggleBtn){
+    const isAttActive = (lessonAttFilterQuery !== 'all');
+    attToggleBtn.className = isAttActive ? 'btn btn-primary btn-sm att-toggle-btn active' : 'btn btn-outline btn-sm att-toggle-btn';
+    attToggleBtn.innerHTML = isAttActive
+      ? (appIcon('check', 12) + ' الحاضرون فقط (' + visibleCount + ')')
+      : (appIcon('eye', 12) + ' عرض الحاضرين فقط');
+  }
+}
+
 function renderLessonDetail(){
   const L = state.lessons.find(x => x.id === currentLessonId);
   const home = $('#lessonsHome');
@@ -4150,6 +4198,57 @@ function renderLessonDetail(){
   const clearLessonBtn = $('#clearLessonSearch');
   if(clearLessonBtn) clearLessonBtn.style.display = fq ? 'block' : 'none';
 
+  const eff = effectiveStatuses(L);
+
+  // تصفية حسب حالة الحضور (عرض الحاضرين فقط)
+  const today = todayStr();
+  const todaySess = (L.sessions || []).find(s => s.date === today);
+  let targetSession = todaySess;
+  if(!targetSession && L.sessions && L.sessions.length > 0){
+    const sessionsWithRecords = L.sessions.filter(s => {
+      return Object.values(L.records || {}).some(r => r && r[s.id] && r[s.id].status);
+    });
+    if(sessionsWithRecords.length > 0){
+      targetSession = sessionsWithRecords[sessionsWithRecords.length - 1];
+    } else {
+      targetSession = L.sessions[0];
+    }
+  }
+
+  if(lessonAttFilterQuery === 'attended'){
+    students = students.filter(st => {
+      if(targetSession){
+        const rec = (L.records[st.id] && L.records[st.id][targetSession.id]) || {};
+        return isPresentStatus(rec.status, eff);
+      }
+      return false;
+    });
+  } else if(lessonAttFilterQuery === 'attended_month'){
+    const ps = pastSessions(L.sessions || []);
+    students = students.filter(st => {
+      return (ps.length ? ps : (L.sessions || [])).some(s => {
+        const r = (L.records[st.id] && L.records[st.id][s.id]) || {};
+        return isPresentStatus(r.status, eff);
+      });
+    });
+  } else if(lessonAttFilterQuery === 'absent'){
+    students = students.filter(st => {
+      if(targetSession){
+        const rec = (L.records[st.id] && L.records[st.id][targetSession.id]) || {};
+        return !isPresentStatus(rec.status, eff);
+      }
+      return true;
+    });
+  } else if(lessonAttFilterQuery && lessonAttFilterQuery.startsWith('session_')){
+    const sid = lessonAttFilterQuery.replace('session_', '');
+    students = students.filter(st => {
+      const rec = (L.records[st.id] && L.records[st.id][sid]) || {};
+      return isPresentStatus(rec.status, eff);
+    });
+  }
+
+  renderLessonAttFilter(L, students.length);
+
   // التحكم بالتبويب الفرعي (حضور وغياب أم درجات اختبارات)
   const subtabAtt = $('#subtabAttendance');
   const subtabEx = $('#subtabExams');
@@ -4191,7 +4290,6 @@ function renderLessonDetail(){
   }
 
   const sd = state.settings;
-  const eff = effectiveStatuses(L);
   const head = $('#tableHead');
   const body = $('#tableBody');
 
@@ -4313,7 +4411,13 @@ function renderLessonDetail(){
 
   const totalCols = L.sessions.length + 2 + sd.customFields.length + (isBulkSelecting ? 1 : 0);
   if(students.length === 0){
-    b = '<tr><td colspan="' + totalCols + '"><div class="empty-state">' + (fq ? 'لا نتائج مطابقة للبحث.' : 'لا يوجد أعضاء - اضغط «عضو جديد» لإضافة أول اسم.') + '</div></td></tr>';
+    let emptyMsg = 'لا يوجد أعضاء - اضغط «عضو جديد» لإضافة أول اسم.';
+    if(fq) emptyMsg = 'لا نتائج مطابقة للبحث.';
+    else if(lessonAttFilterQuery === 'attended') emptyMsg = 'لا يوجد طلاب حاضرون في هذه الحصة.';
+    else if(lessonAttFilterQuery === 'attended_month') emptyMsg = 'لا يوجد طلاب حاضرون في أي حصة هذا الشهر.';
+    else if(lessonAttFilterQuery === 'absent') emptyMsg = 'لا يوجد طلاب غائبون.';
+    else if(lessonAttFilterQuery && lessonAttFilterQuery.startsWith('session_')) emptyMsg = 'لا يوجد طلاب حاضرون في هذه الحصة المحددة.';
+    b = '<tr><td colspan="' + totalCols + '"><div class="empty-state">' + emptyMsg + '</div></td></tr>';
   }
   let tf = '<tr class="count-row">';
   if(isBulkSelecting) tf += '<td></td>';
@@ -4864,12 +4968,7 @@ function sortArchiveMonthByAttendance(idx){
     return s2.done - s1.done;
   });
 
-  const orderedIds = stats.map(s => s.st.id);
-  a.students.sort((stA, stB) => {
-    const idxA = orderedIds.indexOf(stA.id);
-    const idxB = orderedIds.indexOf(stB.id);
-    return idxA - idxB;
-  });
+  a.students = stats.map(s => s.st);
 
   saveState();
   renderArchiveDetail(idx);
@@ -4905,6 +5004,45 @@ function renderArchiveDetail(idx){
     displayStudents = displayStudents.filter(st => st.groupId === archiveGroupFilterQuery);
   } else if(archiveGroupFilterQuery === '__none__'){
     displayStudents = displayStudents.filter(st => !st.groupId);
+  }
+
+  // فلترة حسب حالة الحضور في الأرشيف
+  const effA = effectiveStatuses(a);
+  const psA = pastSessions(a.sessions || []);
+  const sessionsWithRecordsA = (a.sessions || []).filter(s => {
+    return Object.values(a.records || {}).some(r => r && r[s.id] && r[s.id].status);
+  });
+  const targetSessionA = sessionsWithRecordsA.length > 0 ? sessionsWithRecordsA[sessionsWithRecordsA.length - 1] : (a.sessions && a.sessions[0]);
+
+  if(archiveAttFilterQuery === 'attended'){
+    displayStudents = displayStudents.filter(st => {
+      if(targetSessionA){
+        const rec = (a.records && a.records[st.id] && a.records[st.id][targetSessionA.id]) || {};
+        return isPresentStatus(rec.status, effA);
+      }
+      return false;
+    });
+  } else if(archiveAttFilterQuery === 'attended_month'){
+    displayStudents = displayStudents.filter(st => {
+      return (psA.length ? psA : (a.sessions || [])).some(s => {
+        const r = (a.records && a.records[st.id] && a.records[st.id][s.id]) || {};
+        return isPresentStatus(r.status, effA);
+      });
+    });
+  } else if(archiveAttFilterQuery === 'absent'){
+    displayStudents = displayStudents.filter(st => {
+      if(targetSessionA){
+        const rec = (a.records && a.records[st.id] && a.records[st.id][targetSessionA.id]) || {};
+        return !isPresentStatus(rec.status, effA);
+      }
+      return true;
+    });
+  } else if(archiveAttFilterQuery && archiveAttFilterQuery.startsWith('session_')){
+    const sid = archiveAttFilterQuery.replace('session_', '');
+    displayStudents = displayStudents.filter(st => {
+      const rec = (a.records && a.records[st.id] && a.records[st.id][sid]) || {};
+      return isPresentStatus(rec.status, effA);
+    });
   }
 
   let html = '<div class="detail-top">'
@@ -4947,6 +5085,7 @@ function renderArchiveDetail(idx){
     +     '<button id="archAddExamBtn" class="dropdown-item">' + appIcon('plus', 14) + ' اختبار جديد</button>'
     +     '<button id="archExamGroupsBtn" class="dropdown-item">' + appIcon('users', 14) + ' مجموعات الاختبار</button>'
     +     '<button id="archSortAttendanceBtn" class="dropdown-item">' + appIcon('chart', 14) + ' ترتيب حسب الحضور</button>'
+    +     '<button id="archShowAttendedOnlyBtn" class="dropdown-item">' + appIcon('eye', 14) + ' عرض الحاضرين فقط</button>'
     +     '<button id="archHiddenStudentsMenuBtn" class="dropdown-item">' + appIcon('user-x', 14) + ' إدارة الطلاب المحجوبين' + (hiddenArchList.length > 0 ? ' (' + hiddenArchList.length + ')' : '') + '</button>'
     +     '<button id="archSmartDropoutHideBtn" class="dropdown-item">' + appIcon('zap', 14) + ' حجب المنقطعين ذكياً</button>'
     +     '<button id="archMergeAttendanceMenuBtn" class="dropdown-item">' + appIcon('refresh', 14) + ' دمج ومشاركة الحضور</button>'
@@ -4959,12 +5098,29 @@ function renderArchiveDetail(idx){
     + '</div>';
 
   // شريط البحث والفلتر
+  const isArchAttActive = (archiveAttFilterQuery === 'attended' || archiveAttFilterQuery === 'attended_month' || (archiveAttFilterQuery && archiveAttFilterQuery.startsWith('session_')));
+  let archAttOpts = '<option value="all"' + (archiveAttFilterQuery === 'all' ? ' selected' : '') + '>👥 كل الطلاب (' + (a.students||[]).length + ')</option>';
+  archAttOpts += '<option value="attended"' + (archiveAttFilterQuery === 'attended' ? ' selected' : '') + '>🟢 الحاضرون فقط' + (targetSessionA ? ' (' + esc(targetSessionA.label) + ')' : '') + '</option>';
+  archAttOpts += '<option value="attended_month"' + (archiveAttFilterQuery === 'attended_month' ? ' selected' : '') + '>🌟 الحاضرون بالشهر (نسبة > 0%)</option>';
+  archAttOpts += '<option value="absent"' + (archiveAttFilterQuery === 'absent' ? ' selected' : '') + '>🔴 الغائبون فقط</option>';
+  if((a.sessions || []).length > 1){
+    archAttOpts += '<optgroup label="حسب حصة معينة:">';
+    a.sessions.forEach(s => {
+      archAttOpts += '<option value="session_' + s.id + '"' + (archiveAttFilterQuery === ('session_' + s.id) ? ' selected' : '') + '>حاضرو: ' + esc(s.label) + (s.date ? ' (' + s.date + ')' : '') + '</option>';
+    });
+    archAttOpts += '</optgroup>';
+  }
+
   html += '<div class="detail-filters">'
     + '<div class="search-input-wrap" style="position:relative;flex:1;display:flex;align-items:center">'
     +   '<input type="text" id="archiveSearch" class="lesson-search" placeholder="بحث بالاسم أو الهاتف أو رقم الترتيب (#)…" value="' + esc(archiveFilterQuery) + '" style="padding-left:32px;width:100%">'
     +   '<button id="clearArchiveSearch" type="button" class="search-clear-btn" style="position:absolute;left:8px;background:none;border:none;color:#94a3b8;font-size:14px;cursor:pointer;display:' + (archiveFilterQuery ? 'block' : 'none') + '" title="مسح البحث">' + appIcon('x', 14) + '</button>'
     + '</div>'
     + (groups.length ? '<select id="archGroupFilter" class="group-filter" title="تصفية حسب المجموعة"><option value="">كل المجموعات</option>' + groups.map(g => '<option value="' + esc(g.id) + '"' + (archiveGroupFilterQuery === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('') + '<option value="__none__"' + (archiveGroupFilterQuery === '__none__' ? ' selected' : '') + '>بدون مجموعة</option></select>' : '')
+    + '<select id="archAttFilter" class="group-filter" title="تصفية الحضور">' + archAttOpts + '</select>'
+    + '<button type="button" id="archToggleAttendedOnlyBtn" class="btn ' + (isArchAttActive ? 'btn-primary' : 'btn-outline') + ' btn-sm att-toggle-btn' + (isArchAttActive ? ' active' : '') + '" title="عرض الحاضرين فقط">'
+    + (isArchAttActive ? (appIcon('check', 12) + ' الحاضرون فقط (' + displayStudents.length + ')') : (appIcon('eye', 12) + ' عرض الحاضرين فقط'))
+    + '</button>'
     + '</div>';
 
   // شريط التحديد المتعدد
@@ -5076,6 +5232,23 @@ function renderArchiveDetail(idx){
     $$('.dropdown-menu').forEach(m => { m.hidden = true; });
     sortArchiveMonthByAttendance(idx);
   };
+  if($('#archShowAttendedOnlyBtn')) $('#archShowAttendedOnlyBtn').onclick = () => {
+    $$('.dropdown-menu').forEach(m => { m.hidden = true; });
+    archiveAttFilterQuery = (archiveAttFilterQuery !== 'all') ? 'all' : 'attended';
+    renderArchiveDetail(idx);
+  };
+  if($('#archAttFilter')){
+    $('#archAttFilter').onchange = (e) => {
+      archiveAttFilterQuery = e.target.value;
+      renderArchiveDetail(idx);
+    };
+  }
+  if($('#archToggleAttendedOnlyBtn')){
+    $('#archToggleAttendedOnlyBtn').onclick = () => {
+      archiveAttFilterQuery = (archiveAttFilterQuery !== 'all') ? 'all' : 'attended';
+      renderArchiveDetail(idx);
+    };
+  }
   if($('#archHiddenStudentsBtn')) $('#archHiddenStudentsBtn').onclick = () => openHiddenStudentsModal(a, true, idx);
   if($('#archHiddenStudentsMenuBtn')) $('#archHiddenStudentsMenuBtn').onclick = () => {
     $$('.dropdown-menu').forEach(m => { m.hidden = true; });
@@ -5914,16 +6087,19 @@ function updateExportReminder(){
 function sortByAttendance(){
   const L = curLesson();
   if(!L) return;
-  if(L.students.length < 2){ showToastMessage('لا يوجد عدد كافٍ من الطلاب للترتيب.'); return; }
-  const pct = {};
-  L.students.forEach(st => {
-    const recs = L.records[st.id] || {};
-    let done = 0;
-    const ps = pastSessions(L.sessions||[]);
-    ps.forEach(s => { if(recs[s.id] && isPresentStatus(recs[s.id].status, effectiveStatuses(lesson))) done++; });
-    pct[st.id] = ps.length ? (done / ps.length * 100) : 0;
+  if(!Array.isArray(L.students) || L.students.length < 2){ showToastMessage('لا يوجد عدد كافٍ من الطلاب للترتيب.'); return; }
+  const ps = pastSessions(L.sessions || []);
+  const eff = effectiveStatuses(L);
+
+  const stats = computeStats(L.students, ps.length ? ps : (L.sessions || []), L.records || {}, eff);
+  // ترتيب الطلاب بناء على نسبة الحضور من الأعلى للأقل مع كسر التعادل بعدد مرات الحضور
+  stats.sort((s1, s2) => {
+    if(s2.pct !== s1.pct) return s2.pct - s1.pct;
+    return s2.done - s1.done;
   });
-  L.students.sort((a,b) => (pct[b.id]||0) - (pct[a.id]||0));
+
+  L.students = stats.map(s => s.st);
+
   saveState();
   renderLessonDetail();
   showToastMessage('📈 تم ترتيب الطلاب حسب نسبة الحضور (الأعلى أولاً).');
@@ -6095,7 +6271,8 @@ function comprehensiveData(lesson, fromDate, toDate){
       examScores: a.examScores || {},
       examNotes: a.examNotes || {},
       examExclusions: a.examExclusions || {},
-      hiddenExamStudents: a.hiddenExamStudents || []
+      hiddenExamStudents: a.hiddenExamStudents || [],
+      eff: effectiveStatuses(a)
     }))
     .filter(m => pastSessions(m.sessions).length > 0 || m.exams.length > 0);
 
@@ -6112,7 +6289,8 @@ function comprehensiveData(lesson, fromDate, toDate){
       examScores: lesson.examScores || {},
       examNotes: lesson.examNotes || {},
       examExclusions: lesson.examExclusions || {},
-      hiddenExamStudents: lesson.hiddenExamStudents || []
+      hiddenExamStudents: lesson.hiddenExamStudents || [],
+      eff: effectiveStatuses(lesson)
     });
   }
 
@@ -6135,8 +6313,9 @@ function comprehensiveData(lesson, fromDate, toDate){
       // 1. Attendance stats
       const recs = (m.records && m.records[st.id]) || {};
       const ps = pastSessions(m.sessions);
+      const mEff = m.eff || effectiveStatuses(lesson);
       let done = 0;
-      ps.forEach(s => { if(recs[s.id] && isPresentStatus(recs[s.id].status, effectiveStatuses(lesson))) done++; });
+      ps.forEach(s => { if(recs[s.id] && isPresentStatus(recs[s.id].status, mEff)) done++; });
       const total = ps.length;
       const pct = total ? Math.round(done / total * 100) : 0;
 
@@ -10279,8 +10458,9 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
   if (defaultSessionId) {
     autoSession = sessions.find(s => s.id === defaultSessionId);
   }
-  if (!autoSession && today) {
-    autoSession = sessions.find(s => s.date === today);
+  const todaySess = sessions.find(s => s.date === today);
+  if (!autoSession && todaySess) {
+    autoSession = todaySess;
   }
   if (!autoSession && sessions.length > 0) {
     const sessionsWithRecords = sessions.filter(s => {
@@ -10297,25 +10477,36 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
       }
     }
   }
-  const selectedSessionId = autoSession ? autoSession.id : (sessions[0] ? sessions[0].id : null);
+
+  // خيار اليوم الحالي متاح في القائمة؛ إذا كانت الحصة المحددة صريحة أو حصة اليوم موجودة نحددها افتراضياً، وإلا نحدد آخر حصة مسجلة لتفادي إضافة حصص تلقائية غير مقصودة
+  const isTodayExplicit = (defaultSessionId === '__today__' || (todaySess && defaultSessionId === todaySess.id));
+  const selectedSessionId = isTodayExplicit ? '__today__' : (defaultSessionId ? defaultSessionId : (todaySess ? '__today__' : (autoSession ? autoSession.id : (sessions[0] ? sessions[0].id : '__today__'))));
   const allStudents = lesson.students || [];
 
   let currentChunkSize = 15;
   let currentPart = 1;
   let currentPayload = null;
 
-  const sessionOptions = sessions.length > 0
-    ? sessions.map(s => {
-        const isSel = (s.id === selectedSessionId);
-        const isToday = (s.date === today);
-        return '<option value="' + s.id + '"' + (isSel ? ' selected' : '') + '>'
-          + esc(s.label)
-          + (s.date ? ' (' + s.date + ')' : '')
-          + (isToday ? ' 🌟 [اليوم]' : '')
-          + '</option>';
-      }).join('')
-        + '<option value="__all__">📊 كل حصص الشهر دفعة واحدة (' + sessions.length + ' حصة)</option>'
-    : '<option value="">لا توجد حصص</option>';
+  // توليد خيارات القائمة المنسدلة: خيار اليوم الحالي في الصدارة دائماً
+  let sessionOptions = '';
+  sessionOptions += '<option value="__today__"' + (selectedSessionId === '__today__' ? ' selected' : '') + '>'
+    + '📅 اليوم الحالي (' + (todaySess ? esc(todaySess.label) + ' - ' : '') + today + ') 🌟'
+    + '</option>';
+
+  if (sessions.length > 0) {
+    sessionOptions += sessions.map(s => {
+      const isSel = (selectedSessionId !== '__today__' && s.id === selectedSessionId);
+      const isToday = (s.date === today);
+      return '<option value="' + s.id + '"' + (isSel ? ' selected' : '') + '>'
+        + esc(s.label)
+        + (s.date ? ' (' + s.date + ')' : '')
+        + (isToday ? ' 🌟 [اليوم]' : '')
+        + '</option>';
+    }).join('');
+    sessionOptions += '<option value="__all__">📊 كل حصص الشهر دفعة واحدة (' + sessions.length + ' حصة)</option>';
+  } else {
+    sessionOptions += '<option value="__all__">📊 كل حصص الشهر دفعة واحدة</option>';
+  }
 
   const modalHTML = '<div style="text-align:right;direction:rtl;line-height:1.6">'
     + '<div class="lesson-subtabs" style="margin-bottom:14px">'
@@ -10324,7 +10515,10 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
     + '</div>'
     + '<div id="panel_att_share">'
     +   '<div class="form-row" style="margin-bottom:10px">'
-    +     '<label style="font-size:12.5px;font-weight:700">اختر الحصة المراد مشاركتها مع الهاتف الآخر:</label>'
+    +     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">'
+    +       '<label style="font-size:12.5px;font-weight:700">اختر الحصة المراد مشاركتها مع الهاتف الآخر:</label>'
+    +       '<button type="button" class="btn btn-outline btn-sm" id="btn_quick_pick_today" style="padding:2px 8px;font-size:11px;font-weight:700;color:var(--primary);border-color:var(--primary)" title="تحديد اليوم الحالي">📅 اليوم الحالي</button>'
+    +     '</div>'
     +     '<select id="sel_att_share_session" style="width:100%;padding:8px 10px;font-size:13px;font-weight:700;border-radius:8px;border:1px solid var(--border);background:#fff">'
     +       sessionOptions
     +     '</select>'
@@ -10399,10 +10593,39 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
     });
   }
 
-  function updateQRCodeDisplay() {
+  function resolveSelectedSession() {
     const selVal = $('#sel_att_share_session') ? $('#sel_att_share_session').value : '';
-    const scope = (selVal === '__all__') ? 'all_sessions' : 'single_session';
-    const sessId = (selVal === '__all__') ? null : selVal;
+    if (selVal === '__all__') {
+      return { scope: 'all_sessions', sessId: null, sessionObj: null };
+    }
+    if (selVal === '__today__') {
+      let tSess = (lesson.sessions || []).find(s => s.date === today);
+      if (!tSess) {
+        if (!isArchive) {
+          tSess = {
+            id: 'sess_' + uid('today'),
+            label: 'حصة اليوم (' + today + ')',
+            date: today,
+            dateLabel: typeof formatDate === 'function' ? formatDate(new Date()) : today
+          };
+          if (!lesson.sessions) lesson.sessions = [];
+          lesson.sessions.push(tSess);
+          saveState();
+          if (typeof renderLessonDetail === 'function' && currentLessonId === lesson.id) {
+            renderLessonDetail();
+          }
+        } else {
+          tSess = autoSession || (lesson.sessions && lesson.sessions[0]);
+        }
+      }
+      return { scope: 'single_session', sessId: tSess ? tSess.id : null, sessionObj: tSess };
+    }
+    const sObj = (lesson.sessions || []).find(s => s.id === selVal);
+    return { scope: 'single_session', sessId: selVal, sessionObj: sObj };
+  }
+
+  function updateQRCodeDisplay() {
+    const { scope, sessId, sessionObj } = resolveSelectedSession();
 
     const chunks = computeAttendanceChunks(allStudents, currentChunkSize);
     const totalParts = chunks.length;
@@ -10586,15 +10809,24 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
   // أزرار المشاركة
   if ($('#btn_download_att_file')) {
     $('#btn_download_att_file').onclick = () => {
-      const selVal = $('#sel_att_share_session') ? $('#sel_att_share_session').value : '';
-      const scope = (selVal === '__all__') ? 'all_sessions' : 'single_session';
-      const sessId = (selVal === '__all__') ? null : selVal;
+      const { scope, sessId, sessionObj } = resolveSelectedSession();
       const fullPayload = createAttendanceTransferPayload(lesson, sessId, scope, allStudents, null);
       if (!fullPayload) return;
       const safe = (lesson.name || lesson.lessonName || 'درس').replace(/[^\w\u0600-\u06FF ]/g, '').replace(/\s+/g, '_');
-      const sName = fullPayload.session ? (fullPayload.session.label || 'حصة') : 'كل_الحصص';
+      const sName = fullPayload.session ? (fullPayload.session.label || 'حصة') : (sessionObj ? sessionObj.label : 'كل_الحصص');
       const fn = 'حضور_' + safe + '_' + sName + '_' + todayStr() + '.daftar-att';
       downloadBlob(JSON.stringify(fullPayload, null, 2), fn, 'application/json', { caption: 'ملف حضور طلاب من تطبيق دفتر 📘 (' + safe + ' - ' + sName + ')' });
+    };
+  }
+
+  if ($('#btn_quick_pick_today')) {
+    $('#btn_quick_pick_today').onclick = () => {
+      if ($('#sel_att_share_session')) {
+        $('#sel_att_share_session').value = '__today__';
+        currentPart = 1;
+        updateQRCodeDisplay();
+        showToastMessage('📅 تم تحديد حصة اليوم الحالي للمشاركة.');
+      }
     };
   }
 
@@ -11690,6 +11922,8 @@ function bindEvents(){
     currentLessonId = null;
     lessonFilterQuery = '';
     groupFilterQuery = '';
+    lessonAttFilterQuery = 'all';
+    archiveAttFilterQuery = 'all';
     globalSearchQuery = '';
     if($('#lessonSearch')) $('#lessonSearch').value = '';
     if($('#clearLessonSearch')) $('#clearLessonSearch').style.display = 'none';
@@ -11703,6 +11937,8 @@ function bindEvents(){
     currentLessonId = null;
     lessonFilterQuery = '';
     groupFilterQuery = '';
+    lessonAttFilterQuery = 'all';
+    archiveAttFilterQuery = 'all';
     if($('#lessonSearch')) $('#lessonSearch').value = '';
     if($('#clearLessonSearch')) $('#clearLessonSearch').style.display = 'none';
     renderLessonsHome();
@@ -11780,6 +12016,16 @@ function bindEvents(){
     gInp.addEventListener('compositionend', (e) => handleGlobalSearchInput(e.target.value));
   }
   if($('#groupFilter')) $('#groupFilter').addEventListener('change', (e) => { groupFilterQuery = e.target.value; renderLessonDetail(); });
+  if($('#lessonAttFilter')) $('#lessonAttFilter').addEventListener('change', (e) => {
+    lessonAttFilterQuery = e.target.value;
+    lessonCurrentPage = 1;
+    renderLessonDetail();
+  });
+  if($('#toggleAttendedOnlyBtn')) $('#toggleAttendedOnlyBtn').onclick = () => {
+    lessonAttFilterQuery = (lessonAttFilterQuery !== 'all') ? 'all' : 'attended';
+    lessonCurrentPage = 1;
+    renderLessonDetail();
+  };
 
   if($('#addStudentBtn')) $('#addStudentBtn').onclick = () => { const L = curLesson(); if(L) studentForm(L, null); };
   if($('#addSessionBtn')) $('#addSessionBtn').onclick = () => { const L = curLesson(); if(L){ addSessionModal(L); } };
@@ -11803,7 +12049,16 @@ function bindEvents(){
   };
   if($('#examReportBtn')) $('#examReportBtn').onclick = () => { const L = curLesson(); if(L) openExamReportModal(L); };
   if($('#examMsgReportBtn')) $('#examMsgReportBtn').onclick = () => { const L = curLesson(); if(L) openExamReportMessageModal(L); };
-  if($('#sortAttendanceBtn')) $('#sortAttendanceBtn').onclick = () => sortByAttendance();
+  if($('#sortAttendanceBtn')) $('#sortAttendanceBtn').onclick = () => {
+    $$('.dropdown-menu').forEach(m => { m.hidden = true; });
+    sortByAttendance();
+  };
+  if($('#menuShowAttendedOnlyBtn')) $('#menuShowAttendedOnlyBtn').onclick = () => {
+    $$('.dropdown-menu').forEach(m => { m.hidden = true; });
+    lessonAttFilterQuery = (lessonAttFilterQuery !== 'all') ? 'all' : 'attended';
+    lessonCurrentPage = 1;
+    renderLessonDetail();
+  };
   if($('#lessonStatusesBtn')) $('#lessonStatusesBtn').onclick = () => { const L = curLesson(); if(L) lessonStatusesEditor(L); };
   if($('#compReportBtn')) $('#compReportBtn').onclick = () => { const L = curLesson(); if(L) showComprehensiveReport(L); };
   if($('#changeMonthBtn')) $('#changeMonthBtn').onclick = () => { const L = curLesson(); if(L) changeMonth(L); };
@@ -12061,6 +12316,7 @@ function bindEvents(){
       lessonFilterQuery = '';
       groupFilterQuery = '';
       examGroupFilterQuery = '';
+      lessonAttFilterQuery = 'all';
       lessonCurrentPage = 1;
       if($('#lessonSearch')) $('#lessonSearch').value = '';
       if($('#clearLessonSearch')) $('#clearLessonSearch').style.display = 'none';
@@ -12086,6 +12342,7 @@ function bindEvents(){
       const st = state.lessons.find(x=>x.id===lessonId)?.students.find(x=>x.id===id);
       lessonFilterQuery = st ? st.name : '';
       groupFilterQuery = '';
+      lessonAttFilterQuery = 'all';
       lessonCurrentPage = 1;
       if($('#lessonSearch')) $('#lessonSearch').value = lessonFilterQuery;
       if($('#clearLessonSearch')) $('#clearLessonSearch').style.display = lessonFilterQuery ? 'block' : 'none';
@@ -12096,14 +12353,14 @@ function bindEvents(){
       const a = state.archive[aIdx];
       if(!a) return;
       pushAppHistory('archive-detail', { archIdx: aIdx });
-      currentArchiveIndex = aIdx;
+      currentArchiveIdx = aIdx;
       const st = (a.students || archiveStudents(a) || []).find(x => x.id === id);
-      archFilterQuery = st ? st.name : '';
-      archGroupFilterQuery = '';
-      archCurrentPage = 1;
+      archiveFilterQuery = st ? st.name : '';
+      archiveGroupFilterQuery = '';
+      archiveCurrentPage = 1;
       renderArchiveDetail(aIdx);
-      if($('#archSearch')) $('#archSearch').value = archFilterQuery;
-      if($('#clearArchSearch')) $('#clearArchSearch').style.display = archFilterQuery ? 'block' : 'none';
+      if($('#archiveSearch')) $('#archiveSearch').value = archiveFilterQuery;
+      if($('#clearArchiveSearch')) $('#clearArchiveSearch').style.display = archiveFilterQuery ? 'block' : 'none';
     }
     else if(act === 'edit-session-label'){
       const L = curLesson();
@@ -12752,6 +13009,16 @@ function bindEvents(){
         updateSessionCounterUI(ssid);
         warnIfFutureSession(L, ssid);
       }
+    }
+    else if(e.target.matches('[data-act="status-type"]')){
+      const s = state.settings.statuses.find(x => x.id === e.target.dataset.id);
+      if(s){
+        s.type = e.target.value;
+        saveState();
+        renderLessonDetail();
+        renderArchive();
+      }
+      return;
     }
     else if(e.target.matches('[data-act="paid"]')){
       if(e.target.dataset.arch !== undefined){

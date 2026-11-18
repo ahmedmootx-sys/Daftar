@@ -193,6 +193,10 @@
               <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
               ترتيب حسب الحضور
             </button>
+            <button id="menuShowAttendedOnlyBtn" class="dropdown-item" title="عرض الحاضرين فقط">
+              <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+              عرض الحاضرين فقط
+            </button>
             <button id="addOldMonthLessonBtn" class="dropdown-item">
               <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="5" rx="2"></rect><path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"></path><path d="M10 13h4"></path></svg>
               إضافة شهر قديم لهذا الدرس
@@ -229,6 +233,16 @@
           </button>
         </div>
         <select id="groupFilter" class="group-filter" title="تصفية حسب المجموعة"></select>
+        <select id="lessonAttFilter" class="group-filter" title="تصفية حسب حالة الحضور">
+          <option value="all">👥 كل الطلاب</option>
+          <option value="attended">🟢 الحاضرون فقط</option>
+          <option value="attended_month">🌟 الحاضرون بالشهر</option>
+          <option value="absent">🔴 الغائبون فقط</option>
+        </select>
+        <button type="button" id="toggleAttendedOnlyBtn" class="btn btn-outline btn-sm att-toggle-btn" title="عرض الحاضرين فقط">
+          <svg class="app-icon" width="13" height="13" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          عرض الحاضرين فقط
+        </button>
       </div>
       <div id="lessonPagWrapTop"></div>
       <div id="attendanceWrap" class="table-wrap">

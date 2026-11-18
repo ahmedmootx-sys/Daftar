@@ -132,6 +132,8 @@ main{padding:16px;max-width:1100px;margin:0 auto}
 .detail-filters{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .lesson-search{flex:1;min-width:200px}
 .group-filter{min-width:160px;max-width:220px}
+.att-toggle-btn{display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 12px;font-size:12px;font-weight:700;border-radius:8px;white-space:nowrap;cursor:pointer;transition:all .15s ease}
+.att-toggle-btn.active{background:#15803d!important;color:#fff!important;border-color:#15803d!important;box-shadow:0 2px 6px rgba(21,128,61,0.25)}
 
 /* Today banner */
 .today-banner{
