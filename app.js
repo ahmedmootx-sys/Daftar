@@ -30,6 +30,9 @@ try {
 
 /* ==================== محرك الأيقونات السادة (Modern Clean SVG Icons) ==================== */
 const ICONS = {
+  'chevron-up': '<polyline points="18 15 12 9 6 15"></polyline>',
+  'arrow-up': '<line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline>',
+  'arrow-down': '<line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline>',
   bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>',
   archive: '<rect x="2" y="4" width="20" height="5" rx="2"></rect><path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"></path><path d="M10 13h4"></path>',
@@ -100,6 +103,21 @@ function formatTitleWithIcon(title){
   if(!title) return '';
   let t = String(title).trim();
   const iconMap = [
+    { prefix: '📲', icon: 'smartphone' },
+    { prefix: '📚', icon: 'book' },
+    { prefix: '🗄️', icon: 'archive' },
+    { prefix: '🗄', icon: 'archive' },
+    { prefix: '📨', icon: 'mail' },
+    { prefix: '📄', icon: 'file-text' },
+    { prefix: '🔗', icon: 'share-2' },
+    { prefix: '🎯', icon: 'check-circle' },
+    { prefix: '🖼️', icon: 'file-text' },
+    { prefix: '🖼', icon: 'file-text' },
+    { prefix: '⭐', icon: 'check-circle' },
+    { prefix: '🟢', icon: 'check-circle' },
+    { prefix: '🔴', icon: 'x-circle' },
+    { prefix: '🟡', icon: 'alert' },
+    { prefix: '⚪', icon: 'info' },
     { prefix: '➕', icon: 'plus' },
     { prefix: '🔒', icon: 'lock' },
     { prefix: '🔓', icon: 'unlock' },
@@ -148,6 +166,9 @@ function formatTitleWithIcon(title){
     if(t.startsWith(item.prefix)){
       return appIcon(item.icon, 18, 'modal-title-icon') + ' <span>' + t.slice(item.prefix.length).trim() + '</span>';
     }
+  }
+  if(/^\p{Extended_Pictographic}/u.test(t)){
+    return appIcon('info', 18, 'modal-title-icon') + ' <span>' + t.replace(/^[\p{Extended_Pictographic}\s]+/u, '').trim() + '</span>';
   }
   return '<span>' + t + '</span>';
 }
@@ -308,8 +329,13 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v43';
+const APP_VERSION = 'v44';
 const CHANGELOG = {
+  v44: [
+    '✨ استبدال أيقونات الإيموجي بأيقونات سادة: تحويل وتوحيد كافة الأيقونات في القوائم المنسدلة، أزرار النوافذ، الإشعارات، والأشرطة لأيقونات SVG سادة وأنيقة متناسقة بالكامل مع هوية وتصميم التطبيق',
+    '🎨 تحسين تجربة القوائم المنسدلة: إزالة الرموز التعبيرية الملونة من خيارات تصفية الحضور ومشاركة الحصص وجعل النصوص واضحة واحترافية',
+    '⚡ إضافة أيقونات متجهة جديدة: دعم أسهم الترتيب والتمرير السادة بدلاً من الرموز التعبيرية'
+  ],
   v43: [
     '🟢 خاصية عرض وفلترة الحاضرين فقط: إمكانية تصفية وعرض الطلاب الحاضرين فقط في جدول حضور الدرس وجداول الشهور المؤرشفة بنقرة واحدة عبر زر مخصص (🟢 الحاضرون فقط) أو قائمة تصفية الحضور مع دعم فلترة حصة اليوم أو أي حصة محددة أو نسبة الحضور',
     '📈 إصلاح ترتيب الطلاب حسب نسبة الحضور: معالجة مشكلة توقف ترتيب الطلاب حسب نسبة الحضور في الدروس النشطة، وإعادة الترتيب التلقائي من الأعلى حضوراً للأقل بنجاح مع ربط دقيق بحالات الحضور والشهور',
@@ -1216,7 +1242,7 @@ async function forgotMoneyPassword(){
   openModal('🔑 استرجاع كلمة السر',
     '<p class="muted">سؤال الأمان: <b>' + esc(state.moneySecurityQ) + '</b></p>'
     + '<div class="form-row"><label>إجابتك<input id="mp_ans" type="text"></label></div>'
-    + '<div style="margin:10px 0;text-align:center"><button class="btn btn-outline btn-sm" id="mp_use_master" type="button">🔑 ناسي الإجابة؟ تصفير عبر كود تفعيل المطور</button></div>'
+    + '<div style="margin:10px 0;text-align:center"><button class="btn btn-outline btn-sm" id="mp_use_master" type="button">' + appIcon('key', 12) + ' ناسي الإجابة؟ تصفير عبر كود تفعيل المطور</button></div>'
     + '<div class="modal-actions"><button class="btn" id="mp_verify">تحقق</button><button class="btn btn-outline" id="mp_cancel">إلغاء</button></div>');
   const action = await new Promise(resolve => {
     $('#mp_verify').onclick = () => { const v = $('#mp_ans').value; closeModal(); resolve({ type:'verify', val:v }); };
@@ -1258,7 +1284,7 @@ function openResetPasswordAuthModal(){
     +   '</label>'
     + '</div>'
     + '<div class="modal-actions" style="margin-top:16px">'
-    +   '<button class="btn btn-danger" id="btn_do_master_reset">تأكيد وتصفير كلمة السر 🔓</button>'
+    +   '<button class="btn btn-danger" id="btn_do_master_reset">' + appIcon('unlock', 13) + ' تأكيد وتصفير كلمة السر</button>'
     +   '<button class="btn btn-outline" id="btn_cancel_master_reset">إلغاء</button>'
     + '</div>'
     + '</div>';
@@ -1959,11 +1985,11 @@ function openSequentialMessagingModal(initialSource){
     +     '<div id="seq_img_name" style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>'
     +     '<div id="seq_img_size" class="muted" style="font-size:11px"></div>'
     +   '</div>'
-    +   '<button type="button" class="btn btn-sm btn-outline btn-danger" id="seq_img_remove">❌ إزالة</button>'
+    +   '<button type="button" class="btn btn-sm btn-outline btn-danger" id="seq_img_remove">' + appIcon('x', 12) + ' إزالة</button>'
     + '</div>'
     + '</div>'
     + '<div class="modal-actions">'
-    +   '<button class="btn btn-whatsapp" id="seq_start">بدء الإرسال المتتابع 🚀</button>'
+    +   '<button class="btn btn-whatsapp" id="seq_start">' + appIcon('send', 13) + ' بدء الإرسال المتتابع</button>'
     +   '<button class="btn btn-outline" id="seq_close">إلغاء</button>'
     + '</div>';
 
@@ -2103,7 +2129,7 @@ function openSequentialMessagingModal(initialSource){
 
     const audSel = $('#seq_audience');
     let audOpts = '<option value="all" selected>جميع الطلاب المحددين (' + combined.length + ' طالب)</option>'
-      + '<option value="custom">🎯 تحديد يدوي مخصص (اختيار فردي)</option>'
+      + '<option value="custom">تحديد يدوي مخصص (اختيار فردي)</option>'
       + '<option value="absent">الطلاب الغائبون فقط</option>'
       + '<option value="attended">الطلاب الحاضرون فقط</option>';
 
@@ -2141,10 +2167,10 @@ function openSequentialMessagingModal(initialSource){
       const st = item.student;
       const stStatus = item.status;
       let statusBadge = '';
-      if(stStatus === 'st_done') statusBadge = '<span style="font-size:10px;background:#dcfce7;color:#166534;padding:1px 5px;border-radius:4px;font-weight:700">🟢 حاضر</span>';
-      else if(stStatus === 'st_noanswer') statusBadge = '<span style="font-size:10px;background:#fee2e2;color:#991b1b;padding:1px 5px;border-radius:4px;font-weight:700">🔴 غائب</span>';
-      else if(stStatus === 'st_apology') statusBadge = '<span style="font-size:10px;background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:4px;font-weight:700">🟡 اعتذار</span>';
-      else statusBadge = '<span style="font-size:10px;background:#f1f5f9;color:#475569;padding:1px 5px;border-radius:4px">⚪ لم يسجل</span>';
+      if(stStatus === 'st_done') statusBadge = '<span style="font-size:10px;background:#dcfce7;color:#166534;padding:1px 5px;border-radius:4px;font-weight:700">حاضر</span>';
+      else if(stStatus === 'st_noanswer') statusBadge = '<span style="font-size:10px;background:#fee2e2;color:#991b1b;padding:1px 5px;border-radius:4px;font-weight:700">غائب</span>';
+      else if(stStatus === 'st_apology') statusBadge = '<span style="font-size:10px;background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:4px;font-weight:700">اعتذار</span>';
+      else statusBadge = '<span style="font-size:10px;background:#f1f5f9;color:#475569;padding:1px 5px;border-radius:4px">لم يسجل</span>';
 
       const groupBadge = item.groupName ? '<span style="font-size:10px;background:#e0e7ff;color:#3730a3;padding:1px 5px;border-radius:4px;margin-right:4px">' + esc(item.groupName) + '</span>' : '';
 
@@ -2357,7 +2383,7 @@ function startSequentialQueue(queue, waType, attachedImage){
         +   '<div style="font-size:11px;color:#64748b;margin-top:2px">جاهزة للمشاركة أو اللصق في شات الطالب</div>'
         + '</div>'
         + '<div style="display:flex;gap:4px">'
-        +   '<button class="btn btn-outline btn-sm" id="seq_copy_img_btn" style="font-size:11px;padding:3px 8px" title="نسخ الصورة للحافظة">📋 نسخ الصورة</button>'
+        +   '<button class="btn btn-outline btn-sm" id="seq_copy_img_btn" style="font-size:11px;padding:3px 8px" title="نسخ الصورة للحافظة">' + appIcon('copy', 12) + ' نسخ الصورة</button>'
         + '</div>'
         + '</div>'
         + '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:6px 10px;margin-top:8px;font-size:11px;color:#166534;line-height:1.4">'
@@ -2381,13 +2407,13 @@ function startSequentialQueue(queue, waType, attachedImage){
       + '</div>'
       + '<div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">'
       +   '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-      +     (currIdx > 0 ? '<button class="btn btn-outline btn-sm" id="seq_prev">⏪ السابق</button>' : '')
-      +     '<button class="btn btn-outline btn-sm" id="seq_skip">تخطي ⏭️</button>'
-      +     '<button class="btn btn-outline btn-sm" id="seq_copy_text">📋 نسخ النص</button>'
-      +     (canNativeShare ? '<button class="btn btn-whatsapp btn-sm" id="seq_native_share">📲 مشاركة الصورة والنص</button>' : '')
+      +     (currIdx > 0 ? '<button class="btn btn-outline btn-sm" id="seq_prev">' + appIcon('arrow-right', 12) + ' السابق</button>' : '')
+      +     '<button class="btn btn-outline btn-sm" id="seq_skip">' + appIcon('arrow-left', 12) + ' تخطي</button>'
+      +     '<button class="btn btn-outline btn-sm" id="seq_copy_text">' + appIcon('copy', 12) + ' نسخ النص</button>'
+      +     (canNativeShare ? '<button class="btn btn-whatsapp btn-sm" id="seq_native_share">' + appIcon('share-2', 12) + ' مشاركة الصورة والنص</button>' : '')
       +   '</div>'
       +   '<div style="display:flex;gap:6px">'
-      +     '<button class="btn btn-whatsapp" id="seq_send_next">🚀 إرسال لواتساب والتالي ⏩</button>'
+      +     '<button class="btn btn-whatsapp" id="seq_send_next">' + appIcon('send', 13) + ' إرسال لواتساب والتالي</button>'
       +     '<button class="btn btn-outline" id="seq_stop">إنهاء</button>'
       +   '</div>'
       + '</div>'
@@ -2755,7 +2781,7 @@ function openExamNoteModal(student, exam, lesson){
     +     '<div style="font-size:12px;font-weight:800;color:#dc2626">🗑️ إخفاء الطالب من قسم الاختبارات بالكامل</div>'
     +     '<div class="muted" style="font-size:11px">إخفاء هذا الطالب من جدول الاختبارات حتى لا يأخذ مساحة (سيبقى مسجلاً في جدول الحضور).</div>'
     +   '</div>'
-    +   '<button type="button" class="btn btn-sm btn-danger" id="ex_hide_student" style="font-size:11px;padding:4px 10px">إخفاء من الاختبارات 🚫</button>'
+    +   '<button type="button" class="btn btn-sm btn-danger" id="ex_hide_student" style="font-size:11px;padding:4px 10px">' + appIcon('user-x', 12) + ' إخفاء من الاختبارات</button>'
     + '</div>'
     + '<div class="modal-actions" style="margin-top:16px">'
     +   '<button class="btn btn-primary" id="ex_note_save">حفظ الملاحظة</button>'
@@ -2844,12 +2870,12 @@ function openHiddenExamStudentsModal(lesson){
           +   '<div style="font-weight:800;font-size:13px">' + (i+1) + '. ' + esc(st.name) + '</div>'
           +   (st.phone ? '<div class="muted" style="font-size:11px;direction:ltr;text-align:right">' + esc(localPhone(st.phone)) + '</div>' : '')
           + '</div>'
-          + '<button class="btn btn-sm btn-outline" data-act="restore-exam-student" data-id="' + st.id + '" style="font-size:11px;color:#15803d;border-color:#86efac">🔄 استعادة للاختبارات</button>'
+          + '<button class="btn btn-sm btn-outline" data-act="restore-exam-student" data-id="' + st.id + '" style="font-size:11px;color:#15803d;border-color:#86efac">' + appIcon('refresh', 12) + ' استعادة للاختبارات</button>'
           + '</div>'
         ).join('')
       + '</div>'
       + '<div style="margin-top:14px;text-align:center">'
-      +   '<button class="btn btn-outline btn-sm" id="restore_all_exam_students" style="font-size:11.5px">🔄 استعادة جميع الطلاب المستبعدين</button>'
+      +   '<button class="btn btn-outline btn-sm" id="restore_all_exam_students" style="font-size:11.5px">' + appIcon('refresh', 12) + ' استعادة جميع الطلاب المستبعدين</button>'
       + '</div>';
   }
   html += '<div class="modal-actions" style="margin-top:16px">'
@@ -3028,7 +3054,7 @@ function openAssignExamGroupStudentsModal(lesson, groupId){
         }).join('')
     + '</div>'
     + '<div class="modal-actions" style="margin-top:14px">'
-    +   '<button class="btn btn-primary" id="btn_save_assign_eg">💾 حفظ التوزيع</button>'
+    +   '<button class="btn btn-primary" id="btn_save_assign_eg">' + appIcon('save', 13) + ' حفظ التوزيع</button>'
     +   '<button class="btn btn-outline" id="btn_back_to_eg_modal">← رجوع للمجموعات</button>'
     + '</div>'
     + '</div>';
@@ -3101,7 +3127,7 @@ function openExamReportMessageModal(lesson){
     +   '<div style="flex:1;min-width:180px">'
     +     '<label style="font-size:12px;font-weight:800;display:block;margin-bottom:4px">📝 اختر الاختبار:</label>'
     +     '<select id="msg_exam_select" style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--border);font-weight:700">'
-    +       '<option value="all">📊 تقرير كل اختبارات الشهر مجمعة</option>'
+    +       '<option value="all">تقرير كل اختبارات الشهر مجمعة</option>'
     +       exams.map(e => '<option value="' + e.id + '">' + esc(e.name) + ' (الدرجة من ' + e.maxScore + (e.date ? ' · ' + esc(e.date) : '') + ')</option>').join('')
     +     '</select>'
     +   '</div>'
@@ -3129,8 +3155,8 @@ function openExamReportMessageModal(lesson){
     +   '<textarea id="exam_msg_text" rows="10" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;line-height:1.6;font-family:inherit;direction:rtl" readonly></textarea>'
     + '</div>'
     + '<div class="modal-actions" style="margin-top:14px;gap:8px;flex-wrap:wrap">'
-    +   '<button class="btn btn-primary" id="btn_send_wa_exam_msg">📲 إرسال لواتساب الجروب</button>'
-    +   '<button class="btn btn-outline" id="btn_copy_exam_msg">📋 نسخ الرسالة للحافظة</button>'
+    +   '<button class="btn btn-primary" id="btn_send_wa_exam_msg">' + appIcon('message-circle', 13) + ' إرسال لواتساب الجروب</button>'
+    +   '<button class="btn btn-outline" id="btn_copy_exam_msg">' + appIcon('copy', 12) + ' نسخ الرسالة للحافظة</button>'
     +   '<button class="btn" id="btn_close_exam_msg">إغلاق</button>'
     + '</div>'
     + '</div>';
@@ -3355,8 +3381,8 @@ function bulkMoveStudentsModal(sourceContainer, isCopy, isFromArchive = false, a
   let html = '<p style="font-size:13px;font-weight:700;margin-bottom:12px">تم تحديد <b style="color:var(--primary)">' + selectedStudentIds.size + '</b> طالب من «' + esc(sourceName) + '».</p>'
     + '<div class="form-row"><label>الوجهة المستهدفة (درس حالي أو شهر مؤرشف)'
     +   '<select id="bm_target_destination" style="font-weight:700;padding:8px">'
-    +     (activeLessons.length > 0 ? ('<optgroup label="📚 الدروس الحالية">' + activeLessons.map(d => '<option value="' + d.id + '">' + esc(d.label) + '</option>').join('') + '</optgroup>') : '')
-    +     (archiveMonths.length > 0 ? ('<optgroup label="📦 الشهور المؤرشفة">' + archiveMonths.map(d => '<option value="' + d.id + '">' + esc(d.label) + '</option>').join('') + '</optgroup>') : '')
+    +     (activeLessons.length > 0 ? ('<optgroup label="الدروس الحالية">' + activeLessons.map(d => '<option value="' + d.id + '">' + esc(d.label) + '</option>').join('') + '</optgroup>') : '')
+    +     (archiveMonths.length > 0 ? ('<optgroup label="الشهور المؤرشفة">' + archiveMonths.map(d => '<option value="' + d.id + '">' + esc(d.label) + '</option>').join('') + '</optgroup>') : '')
     +   '</select>'
     + '</label></div>'
     + '<div class="form-row" id="bm_group_row"><label>المجموعة في الوجهة المستهدفة'
@@ -3507,8 +3533,8 @@ function renderTgBotsList(){
       + '</div>'
       + '<div style="display:flex;gap:6px">'
       +   (!isAct ? '<button class="btn btn-sm btn-outline" data-act="set-active-bot" data-id="' + b.id + '" style="font-size:11px;padding:2px 8px">تعيين كافتراضي</button>' : '<span class="badge" style="font-size:11px;background:var(--primary);color:#fff;padding:2px 8px;border-radius:4px">الافتراضي</span>')
-      +   '<button class="btn btn-sm btn-outline" data-act="edit-bot" data-id="' + b.id + '" style="font-size:11px;padding:2px 6px" title="تعديل">✏️</button>'
-      +   '<button class="btn btn-sm btn-outline" data-act="del-bot" data-id="' + b.id + '" style="font-size:11px;padding:2px 6px;color:#b91c1c" title="حذف">🗑️</button>'
+      +   '<button class="btn btn-sm btn-outline" data-act="edit-bot" data-id="' + b.id + '" style="font-size:11px;padding:2px 6px" title="تعديل">' + appIcon('edit-2', 12) + '</button>'
+      +   '<button class="btn btn-sm btn-outline" data-act="del-bot" data-id="' + b.id + '" style="font-size:11px;padding:2px 6px;color:#b91c1c" title="حذف">' + appIcon('trash', 12) + '</button>'
       + '</div>'
       + '</div>';
   }).join('');
@@ -4106,10 +4132,10 @@ function renderLessonAttFilter(L, visibleCount){
     }
     const sessionLabel = todaySess ? (' (اليوم: ' + esc(todaySess.label) + ')') : (targetSession ? (' (' + esc(targetSession.label) + ')') : '');
 
-    let opts = '<option value="all"' + (lessonAttFilterQuery === 'all' ? ' selected' : '') + '>👥 كل الطلاب (' + (L.students||[]).length + ')</option>';
-    opts += '<option value="attended"' + (lessonAttFilterQuery === 'attended' ? ' selected' : '') + '>🟢 الحاضرون فقط' + sessionLabel + '</option>';
-    opts += '<option value="attended_month"' + (lessonAttFilterQuery === 'attended_month' ? ' selected' : '') + '>🌟 الحاضرون بالشهر (نسبة > 0%)</option>';
-    opts += '<option value="absent"' + (lessonAttFilterQuery === 'absent' ? ' selected' : '') + '>🔴 الغائبون فقط' + sessionLabel + '</option>';
+    let opts = '<option value="all"' + (lessonAttFilterQuery === 'all' ? ' selected' : '') + '>كل الطلاب (' + (L.students||[]).length + ')</option>';
+    opts += '<option value="attended"' + (lessonAttFilterQuery === 'attended' ? ' selected' : '') + '>الحاضرون فقط' + sessionLabel + '</option>';
+    opts += '<option value="attended_month"' + (lessonAttFilterQuery === 'attended_month' ? ' selected' : '') + '>الحاضرون بالشهر (نسبة > 0%)</option>';
+    opts += '<option value="absent"' + (lessonAttFilterQuery === 'absent' ? ' selected' : '') + '>الغائبون فقط' + sessionLabel + '</option>';
     if((L.sessions || []).length > 1){
       opts += '<optgroup label="حسب حصة معينة:">';
       L.sessions.forEach(s => {
@@ -4556,7 +4582,7 @@ function addOldMonthModal(preselectedLessonId){
     +   '</label>'
     + '</div>'
     + '<div class="modal-actions" style="margin-top:16px">'
-    +   '<button class="btn btn-primary" id="aom_save">➕ إنشاء وإضافة الشهر للأرشيف</button>'
+    +   '<button class="btn btn-primary" id="aom_save">' + appIcon('plus', 13) + ' إنشاء وإضافة الشهر للأرشيف</button>'
     +   '<button class="btn btn-outline" id="aom_cancel">إلغاء</button>'
     + '</div>'
     + '</div>';
@@ -5099,10 +5125,10 @@ function renderArchiveDetail(idx){
 
   // شريط البحث والفلتر
   const isArchAttActive = (archiveAttFilterQuery === 'attended' || archiveAttFilterQuery === 'attended_month' || (archiveAttFilterQuery && archiveAttFilterQuery.startsWith('session_')));
-  let archAttOpts = '<option value="all"' + (archiveAttFilterQuery === 'all' ? ' selected' : '') + '>👥 كل الطلاب (' + (a.students||[]).length + ')</option>';
-  archAttOpts += '<option value="attended"' + (archiveAttFilterQuery === 'attended' ? ' selected' : '') + '>🟢 الحاضرون فقط' + (targetSessionA ? ' (' + esc(targetSessionA.label) + ')' : '') + '</option>';
-  archAttOpts += '<option value="attended_month"' + (archiveAttFilterQuery === 'attended_month' ? ' selected' : '') + '>🌟 الحاضرون بالشهر (نسبة > 0%)</option>';
-  archAttOpts += '<option value="absent"' + (archiveAttFilterQuery === 'absent' ? ' selected' : '') + '>🔴 الغائبون فقط</option>';
+  let archAttOpts = '<option value="all"' + (archiveAttFilterQuery === 'all' ? ' selected' : '') + '>كل الطلاب (' + (a.students||[]).length + ')</option>';
+  archAttOpts += '<option value="attended"' + (archiveAttFilterQuery === 'attended' ? ' selected' : '') + '>الحاضرون فقط' + (targetSessionA ? ' (' + esc(targetSessionA.label) + ')' : '') + '</option>';
+  archAttOpts += '<option value="attended_month"' + (archiveAttFilterQuery === 'attended_month' ? ' selected' : '') + '>الحاضرون بالشهر (نسبة > 0%)</option>';
+  archAttOpts += '<option value="absent"' + (archiveAttFilterQuery === 'absent' ? ' selected' : '') + '>الغائبون فقط</option>';
   if((a.sessions || []).length > 1){
     archAttOpts += '<optgroup label="حسب حصة معينة:">';
     a.sessions.forEach(s => {
@@ -5561,8 +5587,8 @@ function renderSettings(){
   $('#customFieldsList').innerHTML = sd.customFields.map((f, i) =>
     '<div class="status-edit-row" data-fid="'+f.id+'">'
     + '<input type="text" value="'+esc(f.label)+'" data-act="field-label" data-id="'+f.id+'">'
-    + '<button class="btn-move" data-act="field-move-up" data-id="'+f.id+'" title="تحريك لأعلى" '+(i===0?'disabled':'')+'>⬆️</button>'
-    + '<button class="btn-move" data-act="field-move-down" data-id="'+f.id+'" title="تحريك لأسفل" '+(i===sd.customFields.length-1?'disabled':'')+'>⬇️</button>'
+    + '<button class="btn-move" data-act="field-move-up" data-id="'+f.id+'" title="تحريك لأعلى" '+(i===0?'disabled':'')+'>' + appIcon('chevron-up', 12) + '</button>'
+    + '<button class="btn-move" data-act="field-move-down" data-id="'+f.id+'" title="تحريك لأسفل" '+(i===sd.customFields.length-1?'disabled':'')+'>' + appIcon('chevron-down', 12) + '</button>'
     + '<button class="del-status" data-act="del-field" data-id="'+f.id+'">حذف</button>'
     + '</div>'
   ).join('') || '<p class="muted">لا توجد أعمدة إضافية.</p>';
@@ -5573,9 +5599,9 @@ function renderSettings(){
       + '<input type="color" value="'+esc(s.color)+'" data-act="status-color" data-id="'+s.id+'">'
       + '<input type="text" value="'+esc(s.label)+'" data-act="status-label" data-id="'+s.id+'">'
       + '<select data-act="status-type" data-id="'+s.id+'" style="font-size:12px;font-weight:700;padding:4px 6px;border-radius:6px;border:1px solid var(--border)">'
-      +   '<option value="present"' + (type === 'present' ? ' selected' : '') + '>🟢 حاضر</option>'
-      +   '<option value="apology"' + (type === 'apology' ? ' selected' : '') + '>🟡 اعتذار</option>'
-      +   '<option value="absent"' + (type === 'absent' ? ' selected' : '') + '>🔴 غائب</option>'
+      +   '<option value="present"' + (type === 'present' ? ' selected' : '') + '>حاضر</option>'
+      +   '<option value="apology"' + (type === 'apology' ? ' selected' : '') + '>اعتذار</option>'
+      +   '<option value="absent"' + (type === 'absent' ? ' selected' : '') + '>غائب</option>'
       + '</select>'
       + '<button class="del-status" data-act="del-status" data-id="'+s.id+'">حذف</button>'
       + '</div>';
@@ -5670,7 +5696,7 @@ function whatsNewModal(v){
   const entry = whatsNewList().find(x => x.v === v);
   if(!entry) return;
   const html = '<div class="changelog-ver"><b>🆕 التحديث ' + esc(entry.v) + '</b><ul>' + entry.items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul></div>';
-  openModal('ما الجديد؟', html + '<div class="modal-actions"><button class="btn" id="wn_ok">تمام</button><button class="btn btn-outline" id="wn_del">🗑️ حذف هذا الإشعار</button></div>');
+  openModal('ما الجديد؟', html + '<div class="modal-actions"><button class="btn" id="wn_ok">تمام</button><button class="btn btn-outline" id="wn_del">' + appIcon('trash', 12) + ' حذف هذا الإشعار</button></div>');
   $('#wn_ok').onclick = () => { closeModal(); };
   $('#wn_del').onclick = () => { removeWhatsNew(entry.v); closeModal(); renderToday(); if(!$('#notifPanel').hidden) renderNotifPanel(); };
 }
@@ -5750,7 +5776,7 @@ function renderToday(){
   if(items.length || hasNews){
     if(items.length){
       banner.hidden = false;
-      banner.innerHTML = '<div class="tb-title">📅 جدول اليوم والتذكيرات</div>'
+      banner.innerHTML = '<div class="tb-title">' + appIcon('calendar', 14) + ' جدول اليوم والتذكيرات</div>'
         + items.map(it => '<div class="tb-item"><span>'+esc(it.lesson)+(it.group?' - '+esc(it.group):'')+'</span><span class="tb-time">🕐 '+formatTime12(it.time)+'</span>'+(it.reminderMinutes?'<span class="muted">('+reminderLabel(it.reminderMinutes)+')</span>':'')+'</div>').join('');
     } else {
       banner.hidden = true;
@@ -5767,23 +5793,23 @@ function renderNotifPanel(){
   const panel = $('#notifPanel');
   if(!panel) return;
   const items = todayScheduleItems();
-  let html = '<p class="np-title">🔔 جدول اليوم والتذكيرات</p>';
+  let html = '<p class="np-title">' + appIcon('bell', 13) + ' جدول اليوم والتذكيرات</p>';
   if(items.length === 0){
     html += '<p class="np-empty">لا توجد حصص اليوم.</p>';
   } else {
     items.forEach(it => {
-      html += '<div class="np-item">'+esc(it.lesson)+(it.group?' - '+esc(it.group):'')+'<br><span class="np-time">🕐 '+formatTime12(it.time)+'</span>'+(it.reminderMinutes?' · '+reminderLabel(it.reminderMinutes):'')+'</div>';
+      html += '<div class="np-item">'+esc(it.lesson)+(it.group?' - '+esc(it.group):'')+'<br><span class="np-time">' + appIcon('clock', 11) + ' '+formatTime12(it.time)+'</span>'+(it.reminderMinutes?' · '+reminderLabel(it.reminderMinutes):'')+'</div>';
     });
   }
   /* سجل "ما الجديد" — الإصدارات غير المحذوفة */
   const news = whatsNewList();
   if(news.length){
-    html += '<p class="np-title" style="margin-top:10px">🆕 ما الجديد؟</p>';
+    html += '<p class="np-title" style="margin-top:10px">' + appIcon('zap', 13) + ' ما الجديد؟</p>';
     news.slice().reverse().forEach(en => {
       html += '<div class="np-item np-news" data-wn="'+esc(en.v)+'">'
         + '<span class="np-news-ver">التحديث ' + esc(en.v) + '</span>'
         + '<ul class="np-news-list">' + en.items.map(i => '<li>'+esc(i)+'</li>').join('') + '</ul>'
-        + '<button class="np-news-del" data-wn-del="'+esc(en.v)+'" title="حذف هذا الإشعار">🗑️</button>'
+        + '<button class="np-news-del" data-wn-del="'+esc(en.v)+'" title="حذف هذا الإشعار">' + appIcon('trash', 11) + '</button>'
         + '</div>';
     });
     html += '<button class="np-news-clear" data-wn-clear="1">حذف كل إشعارات التحديثات</button>';
@@ -5831,8 +5857,25 @@ function showToastMessage(msg){
       cleanMsg = appIcon('send', 16, 'toast-icon') + ' ' + cleanMsg.slice(2).trim();
     } else if (cleanMsg.startsWith('📋')) {
       cleanMsg = appIcon('copy', 16, 'toast-icon') + ' ' + cleanMsg.slice(2).trim();
-    } else if (cleanMsg.startsWith('💡') || cleanMsg.startsWith('ℹ️')) {
-      cleanMsg = appIcon('info', 16, 'toast-icon') + ' ' + cleanMsg.replace(/^(💡|ℹ️)/, '').trim();
+    } else if (cleanMsg.startsWith('📈')) {
+      cleanMsg = appIcon('trending-up', 16, 'toast-icon') + ' ' + cleanMsg.replace(/^📈/, '').trim();
+    } else if (cleanMsg.startsWith('📅')) {
+      cleanMsg = appIcon('calendar', 16, 'toast-icon') + ' ' + cleanMsg.replace(/^📅/, '').trim();
+    } else if (cleanMsg.startsWith('🔄')) {
+      cleanMsg = appIcon('refresh', 16, 'toast-icon') + ' ' + cleanMsg.replace(/^🔄/, '').trim();
+    } else if (cleanMsg.startsWith('📊')) {
+      cleanMsg = appIcon('chart', 16, 'toast-icon') + ' ' + cleanMsg.replace(/^📊/, '').trim();
+    } else if (cleanMsg.startsWith('⭐')) {
+      cleanMsg = appIcon('check-circle', 16, 'toast-icon') + ' ' + cleanMsg.replace(/^⭐/, '').trim();
+    } else if (cleanMsg.startsWith('🟢')) {
+      cleanMsg = appIcon('check-circle', 16, 'toast-icon') + ' ' + cleanMsg.replace(/^🟢/, '').trim();
+    } else if (cleanMsg.startsWith('🔴')) {
+      cleanMsg = appIcon('x-circle', 16, 'toast-icon') + ' ' + cleanMsg.replace(/^🔴/, '').trim();
+    } else if (cleanMsg.startsWith('💡') || cleanMsg.startsWith('ℹ️') || cleanMsg.startsWith('ℹ')) {
+      cleanMsg = appIcon('info', 16, 'toast-icon') + ' ' + cleanMsg.replace(/^(💡|ℹ️|ℹ)/, '').trim();
+    }
+    if(/^\p{Extended_Pictographic}/u.test(cleanMsg)){
+      cleanMsg = appIcon('info', 16, 'toast-icon') + ' ' + cleanMsg.replace(/^[\p{Extended_Pictographic}\s]+/u, '').trim();
     }
     body.innerHTML = cleanMsg;
   }
@@ -6070,14 +6113,14 @@ function updateExportReminder(){
       const daysSinceExport = (Date.now() - lastExp) / 86400000;
       if(daysSinceExport > 1 && hasNewRecords){
         el.hidden = false;
-        el.innerHTML = '⚠️ لم تصدّر هذا الدرس منذ أكثر من يوم. <button class="btn btn-outline" style="font-size:11px;padding:2px 8px" data-act="quick-export">⬇️ تصدير الآن</button>';
+        el.innerHTML = appIcon('alert', 13) + ' لم تصدّر هذا الدرس منذ أكثر من يوم. <button class="btn btn-outline" style="font-size:11px;padding:2px 8px" data-act="quick-export">' + appIcon('download', 11) + ' تصدير الآن</button>';
         return;
       }
     }
     /* أول مرة يسجّل ولم يصدّر أبداً */
     if(hasNewRecords && lastExp === 0){
       el.hidden = false;
-      el.innerHTML = '💡 لم تصدّر هذا الدرس بعد. <button class="btn btn-outline" style="font-size:11px;padding:2px 8px" data-act="quick-export">⬇️ تصدير الآن</button>';
+      el.innerHTML = appIcon('info', 13) + ' لم تصدّر هذا الدرس بعد. <button class="btn btn-outline" style="font-size:11px;padding:2px 8px" data-act="quick-export">' + appIcon('download', 11) + ' تصدير الآن</button>';
       return;
     }
   }
@@ -6155,8 +6198,8 @@ function showAnalytics(students, sessions, records, title, statuses){
     +   '<span>🗂️ تقسيم وترتيب حسب المجموعات في ورقة واحدة</span>'
     + '</label>'
     + '</div>'
-    + '<button class="btn btn-outline" id="analyticsCsv">⬇️ Excel (CSV)</button>'
-    + '<button class="btn btn-outline" id="analyticsPdf">🖨️ PDF (A4)</button>'
+    + '<button class="btn btn-outline" id="analyticsCsv">' + appIcon('download', 13) + ' Excel (CSV)</button>'
+    + '<button class="btn btn-outline" id="analyticsPdf">' + appIcon('printer', 13) + ' PDF (A4)</button>'
     + '<button class="btn" id="analyticsClose">إغلاق</button>';
   $('#modalBody').appendChild(actions);
 
@@ -7981,7 +8024,7 @@ async function updateExistingSaveFile(){
         +   '</div>'
         + '</div>'
         + '<div class="modal-actions" style="margin-top:14px">'
-        +   '<button class="btn btn-primary" onclick="closeModal()">ممتاز، حسناً 👍</button>'
+        +   '<button class="btn btn-primary" onclick="closeModal()">' + appIcon('check', 13) + ' ممتاز، حسناً</button>'
         + '</div>'
         + '</div>');
       return;
@@ -8516,7 +8559,7 @@ function openMultiLessonImportModal(lessons, allArchives){
     +   '</label>'
     + '</div>'
     + '<div class="modal-actions" style="margin-top:14px">'
-    +   '<button class="btn btn-primary" id="import_btn_proceed">📥 استيراد ودمج الدروس المحددة</button>'
+    +   '<button class="btn btn-primary" id="import_btn_proceed">' + appIcon('download', 13) + ' استيراد ودمج الدروس المحددة</button>'
     +   '<button class="btn btn-outline" id="import_btn_cancel">إلغاء</button>'
     + '</div>'
     + '</div>';
@@ -9189,8 +9232,8 @@ function weeklyMessage(){
     + '<div class="form-row"><label>نوع الواتساب<select id="msgType"><option value="normal"'+(defType==='normal'?' selected':'')+'>واتساب عادي</option><option value="business"'+(defType==='business'?' selected':'')+'>واتساب أعمال</option></select></label></div>'
     + '<div class="form-row"><label>معاينة الرسالة<textarea id="msgPreview" rows="6" dir="rtl" readonly></textarea></label></div>'
     + '<div class="modal-actions">'
-    + '<a class="btn btn-whatsapp" id="msgSend" href="#" target="_blank" rel="noopener">📨 فتح واتساب</a>'
-    + '<button class="btn btn-outline" id="msgCopy">📋 نسخ الرسالة</button>'
+    + '<a class="btn btn-whatsapp" id="msgSend" href="#" target="_blank" rel="noopener">' + appIcon('whatsapp', 13) + ' فتح واتساب</a>'
+    + '<button class="btn btn-outline" id="msgCopy">' + appIcon('copy', 12) + ' نسخ الرسالة</button>'
     + '<button class="btn btn-outline" id="msgCancel">إلغاء</button>'
     + '</div>';
   openModal('📨 الرسالة الأسبوعية', body);
@@ -9373,7 +9416,7 @@ function showReportMessageModal(textOrGetter, lessonObj){
     + '<div class="form-row"><label>نوع الواتساب<select id="mr_type"><option value="normal">واتساب عادي</option><option value="business">واتساب أعمال</option></select></label></div>'
     + groupToggleHTML
     + '<div class="form-row"><label>نص التقرير<textarea id="mr_preview" rows="12" dir="rtl" readonly></textarea></label></div>'
-    + '<div class="modal-actions"><a class="btn btn-whatsapp" id="mr_send" href="#" target="_blank" rel="noopener">📨 فتح واتساب</a><button class="btn btn-outline" id="mr_copy">📋 نسخ</button><button class="btn btn-outline" id="mr_close">إغلاق</button></div>');
+    + '<div class="modal-actions"><a class="btn btn-whatsapp" id="mr_send" href="#" target="_blank" rel="noopener">' + appIcon('whatsapp', 13) + ' فتح واتساب</a><button class="btn btn-outline" id="mr_copy">' + appIcon('copy', 12) + ' نسخ</button><button class="btn btn-outline" id="mr_close">إغلاق</button></div>');
   
   const preview = $('#mr_preview');
   const link = $('#mr_send');
@@ -9491,7 +9534,7 @@ function sessionSummary(lesson, session, statuses){
     '<div class="form-row"><label>إرسال إلى (المشرف)<input id="ss_phone" type="text" dir="ltr" value="'+esc(sd.whatsappNumber)+'"></label></div>'
     + '<div class="form-row"><label>نوع الواتساب' + typeSel + '</label></div>'
     + '<div class="form-row"><label>نص الملخص<textarea id="ss_preview" rows="10" dir="rtl" readonly></textarea></label></div>'
-    + '<div class="modal-actions"><a class="btn btn-whatsapp" id="ss_send" href="#" target="_blank" rel="noopener">📨 فتح واتساب</a><button class="btn btn-outline" id="ss_copy">📋 نسخ</button><button class="btn btn-outline" id="ss_close">إغلاق</button></div>');
+    + '<div class="modal-actions"><a class="btn btn-whatsapp" id="ss_send" href="#" target="_blank" rel="noopener">' + appIcon('whatsapp', 13) + ' فتح واتساب</a><button class="btn btn-outline" id="ss_copy">' + appIcon('copy', 12) + ' نسخ</button><button class="btn btn-outline" id="ss_close">إغلاق</button></div>');
   const preview = $('#ss_preview');
   const link = $('#ss_send');
   function upd(){
@@ -9576,7 +9619,7 @@ function studentSummary(lesson, student){
     + '<div class="form-row"><label>إرسال إلى<input id="st_phone" type="text" dir="ltr" value="'+esc(student.phone || sd.whatsappNumber)+'"></label></div>'
     + '<div class="form-row"><label>نوع الواتساب' + typeSel + '</label></div>'
     + '<div class="form-row"><label>نص الملخص<textarea id="st_preview" rows="10" dir="rtl" readonly></textarea></label></div>'
-    + '<div class="modal-actions"><a class="btn btn-whatsapp" id="st_send" href="#" target="_blank" rel="noopener">📨 فتح واتساب</a><button class="btn btn-outline" id="st_copy">📋 نسخ</button><button class="btn btn-outline" id="st_close">إغلاق</button></div>');
+    + '<div class="modal-actions"><a class="btn btn-whatsapp" id="st_send" href="#" target="_blank" rel="noopener">' + appIcon('whatsapp', 13) + ' فتح واتساب</a><button class="btn btn-outline" id="st_copy">' + appIcon('copy', 12) + ' نسخ</button><button class="btn btn-outline" id="st_close">إغلاق</button></div>');
   const preview = $('#st_preview');
   const link = $('#st_send');
   function upd(){
@@ -10490,7 +10533,7 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
   // توليد خيارات القائمة المنسدلة: خيار اليوم الحالي في الصدارة دائماً
   let sessionOptions = '';
   sessionOptions += '<option value="__today__"' + (selectedSessionId === '__today__' ? ' selected' : '') + '>'
-    + '📅 اليوم الحالي (' + (todaySess ? esc(todaySess.label) + ' - ' : '') + today + ') 🌟'
+    + 'اليوم الحالي (' + (todaySess ? esc(todaySess.label) + ' - ' : '') + today + ')'
     + '</option>';
 
   if (sessions.length > 0) {
@@ -10500,12 +10543,12 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
       return '<option value="' + s.id + '"' + (isSel ? ' selected' : '') + '>'
         + esc(s.label)
         + (s.date ? ' (' + s.date + ')' : '')
-        + (isToday ? ' 🌟 [اليوم]' : '')
+        + (isToday ? ' [اليوم]' : '')
         + '</option>';
     }).join('');
-    sessionOptions += '<option value="__all__">📊 كل حصص الشهر دفعة واحدة (' + sessions.length + ' حصة)</option>';
+    sessionOptions += '<option value="__all__">كل حصص الشهر دفعة واحدة (' + sessions.length + ' حصة)</option>';
   } else {
-    sessionOptions += '<option value="__all__">📊 كل حصص الشهر دفعة واحدة</option>';
+    sessionOptions += '<option value="__all__">كل حصص الشهر دفعة واحدة</option>';
   }
 
   const modalHTML = '<div style="text-align:right;direction:rtl;line-height:1.6">'
@@ -10517,7 +10560,7 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
     +   '<div class="form-row" style="margin-bottom:10px">'
     +     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">'
     +       '<label style="font-size:12.5px;font-weight:700">اختر الحصة المراد مشاركتها مع الهاتف الآخر:</label>'
-    +       '<button type="button" class="btn btn-outline btn-sm" id="btn_quick_pick_today" style="padding:2px 8px;font-size:11px;font-weight:700;color:var(--primary);border-color:var(--primary)" title="تحديد اليوم الحالي">📅 اليوم الحالي</button>'
+    +       '<button type="button" class="btn btn-outline btn-sm" id="btn_quick_pick_today" style="padding:2px 8px;font-size:11px;font-weight:700;color:var(--primary);border-color:var(--primary);display:inline-flex;align-items:center;gap:4px" title="تحديد اليوم الحالي">' + appIcon('calendar', 12) + ' اليوم الحالي</button>'
     +     '</div>'
     +     '<select id="sel_att_share_session" style="width:100%;padding:8px 10px;font-size:13px;font-weight:700;border-radius:8px;border:1px solid var(--border);background:#fff">'
     +       sessionOptions
@@ -11358,7 +11401,7 @@ function openStudentProfile(student, lesson){
 
   const avatarHTML = student.photo
     ? '<img src="'+student.photo+'" class="profile-avatar" alt="'+esc(student.name)+'">'
-    : '<div class="profile-avatar-ph">'+esc((student.name||'').trim().charAt(0) || '👤')+'</div>';
+    : '<div class="profile-avatar-ph">'+((student.name||'').trim().charAt(0) ? esc((student.name||'').trim().charAt(0)) : appIcon('user', 18))+'</div>';
 
   let contactsHTML = '';
   if(student.phone){
@@ -11538,7 +11581,7 @@ function studentForm(lesson, student, isArchive, archIdx){
   const photoHTML = '<div class="form-row"><label>صورة الطالب (اختياري - تُضغط كرمز شخصي)'
     + '<div class="photo-picker-wrap">'
     + '<input type="file" id="f_photo" accept="image/*" style="display:none">'
-    + '<div id="photoPreviewWrap">' + (photoBase64 ? '<img src="'+photoBase64+'" class="photo-preview">' : '<div class="photo-preview-empty">👤</div>') + '</div>'
+    + '<div id="photoPreviewWrap">' + (photoBase64 ? '<img src="'+photoBase64+'" class="photo-preview">' : '<div class="photo-preview-empty">' + appIcon('user', 24) + '</div>') + '</div>'
     + '<button type="button" class="btn btn-outline btn-sm" id="btnPickPhoto">' + appIcon('camera', 13) + ' اختيار صورة</button>'
     + '<button type="button" class="btn btn-danger btn-sm" id="btnRemovePhoto" style="display:'+(photoBase64?'':'none')+'">حذف الصورة</button>'
     + '</div></label></div>';
