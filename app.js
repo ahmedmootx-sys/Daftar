@@ -11887,14 +11887,14 @@ function studentForm(lesson, student, isArchive, archIdx){
 
 function lessonForm(lesson){
   const isEdit = !!lesson;
-  const schedule = lesson ? lesson.schedule.slice() : [5];
+  const schedule = (lesson && Array.isArray(lesson.schedule)) ? lesson.schedule.slice() : [5];
   const subscription = lesson ? !!lesson.subscription : false;
   const price = lesson ? (lesson.price || 0) : 0;
   const waGroup = lesson ? (lesson.waGroup || '') : '';
   const time = lesson ? (lesson.time || '18:00') : '18:00';
   const reminderMinutes = lesson ? (typeof lesson.reminderMinutes === 'number' ? lesson.reminderMinutes : 60) : 60;
   const remindHeadOnly = lesson ? !!lesson.remindHeadOnly : false;
-  editingGroups = lesson && lesson.groups ? lesson.groups.map(g => ({ id: g.id, name: g.name, time: g.time || '18:00', reminderMinutes: (typeof g.reminderMinutes==='number'?g.reminderMinutes:60), waGroup: g.waGroup || '' })) : [];
+  editingGroups = (lesson && Array.isArray(lesson.groups)) ? lesson.groups.map(g => ({ id: g.id, name: g.name, time: g.time || '18:00', reminderMinutes: (typeof g.reminderMinutes==='number'?g.reminderMinutes:60), waGroup: g.waGroup || '' })) : [];
 
   let daysHTML = DAY_NAMES.map((d,i) =>
     '<label class="chk"><input type="checkbox" class="day-chk" value="'+i+'"' + (schedule.includes(i)?' checked':'') + '> '+d+'</label>'
@@ -12216,6 +12216,164 @@ function stopFastScanCamera(){
     fastScanVideoTrack.stop();
     fastScanVideoTrack = null;
   }
+}
+
+
+/* ---------- محرك مسح الباركود و QR الفائق السرعة والتسريع العتادي (v47) ---------- */
+async function scanFrameForQRCode(video, canvas){
+  if(!video || video.readyState !== video.HAVE_ENOUGH_DATA) return null;
+  // 1. التسريع العتادي المباشر عبر المتصفح (Hardware-accelerated BarcodeDetector)
+  if(typeof window !== 'undefined' && 'BarcodeDetector' in window){
+    try{
+      if(!window._appBarcodeDetector){
+        window._appBarcodeDetector = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13'] });
+      }
+      const barcodes = await window._appBarcodeDetector.detect(video);
+      if(barcodes && barcodes.length > 0 && barcodes[0].rawValue){
+        return barcodes[0].rawValue;
+      }
+    }catch(e){}
+  }
+  // 2. معالجة سريعة خفيفة عبر jsQR مع تقليص الأبعاد لمنع ثقل المعالج على الهاتف
+  if(typeof jsQR === 'function' && canvas){
+    const maxDimension = 480;
+    const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, 1));
+    const targetW = Math.max(1, Math.round(video.videoWidth * scale));
+    const targetH = Math.max(1, Math.round(video.videoHeight * scale));
+    if(canvas.width !== targetW || canvas.height !== targetH){
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, targetW, targetH);
+    const imgData = ctx.getImageData(0, 0, targetW, targetH);
+    const code = jsQR(imgData.data, targetW, targetH, { inversionAttempts: 'dontInvert' });
+    if(code && code.data){
+      return code.data;
+    }
+  }
+  return null;
+}
+
+/* ---------- النافذة السفلية العصرية لتصفية الطلاب على الهاتف (v47) ---------- */
+function openAttFilterBottomSheet(L){
+  if(!L) return;
+  const existing = document.getElementById('attFilterBottomSheetOverlay');
+  if(existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+  const overlay = document.createElement('div');
+  overlay.className = 'bottom-sheet-overlay';
+  overlay.id = 'attFilterBottomSheetOverlay';
+
+  const today = todayStr();
+  const todaySess = (L.sessions || []).find(s => s.date === today);
+  let targetSession = todaySess;
+  if(!targetSession && L.sessions && L.sessions.length > 0){
+    const sessionsWithRecords = L.sessions.filter(s => {
+      return Object.values(L.records || {}).some(r => r && r[s.id] && r[s.id].status);
+    });
+    if(sessionsWithRecords.length > 0){
+      targetSession = sessionsWithRecords[sessionsWithRecords.length - 1];
+    } else {
+      targetSession = L.sessions[0];
+    }
+  }
+  const sessionLabel = todaySess ? ('اليوم: ' + todaySess.label) : (targetSession ? targetSession.label : '');
+  const totalStudents = (L.students || []).length;
+
+  let sheetHTML = '<div class="bottom-sheet" onclick="event.stopPropagation()">'
+    + '<div class="bottom-sheet-handle"></div>'
+    + '<div class="bottom-sheet-head">'
+    +   '<div class="bottom-sheet-title">'
+    +     appIcon('filter', 18)
+    +     '<span>تصفية عرض الطلاب</span>'
+    +   '</div>'
+    +   '<button type="button" class="bottom-sheet-close" id="btnCloseAttFilterSheet" title="إغلاق">'
+    +     appIcon('x', 16)
+    +   '</button>'
+    + '</div>'
+    + '<div class="bottom-sheet-body">'
+    +   '<div class="filter-sheet-card ' + (lessonAttFilterQuery === 'all' ? 'active' : '') + '" data-filter-val="all">'
+    +     '<div class="filter-sheet-card-info">'
+    +       '<div class="filter-sheet-card-icon" style="background:#e0e7ff;color:#3730a3">' + appIcon('users', 18) + '</div>'
+    +       '<div>'
+    +         '<div class="filter-sheet-card-title">كل الطلاب</div>'
+    +         '<div class="filter-sheet-card-sub">عرض كافة الطلاب المسجلين بالدرس</div>'
+    +       '</div>'
+    +     '</div>'
+    +     '<span class="filter-sheet-card-badge">' + totalStudents + '</span>'
+    +   '</div>'
+    +   '<div class="filter-sheet-card ' + (lessonAttFilterQuery === 'attended' ? 'active' : '') + '" data-filter-val="attended">'
+    +     '<div class="filter-sheet-card-info">'
+    +       '<div class="filter-sheet-card-icon" style="background:#dcfce7;color:#15803d">' + appIcon('check', 18) + '</div>'
+    +       '<div>'
+    +         '<div class="filter-sheet-card-title">الحاضرون فقط</div>'
+    +         '<div class="filter-sheet-card-sub">' + (sessionLabel ? 'حسب حصة: ' + esc(sessionLabel) : 'حسب الحصة الجارية') + '</div>'
+    +       '</div>'
+    +     '</div>'
+    +     '<span class="filter-sheet-card-badge">' + (lessonAttFilterQuery === 'attended' ? 'نشط' : '') + '</span>'
+    +   '</div>'
+    +   '<div class="filter-sheet-card ' + (lessonAttFilterQuery === 'attended_month' ? 'active' : '') + '" data-filter-val="attended_month">'
+    +     '<div class="filter-sheet-card-info">'
+    +       '<div class="filter-sheet-card-icon" style="background:#fef9c3;color:#854d0e">' + appIcon('sparkles', 18) + '</div>'
+    +       '<div>'
+    +         '<div class="filter-sheet-card-title">الحاضرون بالشهر</div>'
+    +         '<div class="filter-sheet-card-sub">حضور حصة واحدة على الأقل (نسبة > 0%)</div>'
+    +       '</div>'
+    +     '</div>'
+    +     '<span class="filter-sheet-card-badge">' + (lessonAttFilterQuery === 'attended_month' ? 'نشط' : '') + '</span>'
+    +   '</div>'
+    +   '<div class="filter-sheet-card ' + (lessonAttFilterQuery === 'absent' ? 'active' : '') + '" data-filter-val="absent">'
+    +     '<div class="filter-sheet-card-info">'
+    +       '<div class="filter-sheet-card-icon" style="background:#fee2e2;color:#b91c1c">' + appIcon('user-x', 18) + '</div>'
+    +       '<div>'
+    +         '<div class="filter-sheet-card-title">الغائبون فقط</div>'
+    +         '<div class="filter-sheet-card-sub">' + (sessionLabel ? 'الطلاب الغائبون بحصة: ' + esc(sessionLabel) : 'لم يسجل لهم حضور بالحصة') + '</div>'
+    +       '</div>'
+    +     '</div>'
+    +     '<span class="filter-sheet-card-badge">' + (lessonAttFilterQuery === 'absent' ? 'نشط' : '') + '</span>'
+    +   '</div>';
+
+  if(L.sessions && L.sessions.length > 0){
+    sheetHTML += '<div class="filter-sheet-section-title">حسب حصة محددة:</div><div class="filter-sheet-sessions-grid">';
+    L.sessions.forEach(s => {
+      const isAct = (lessonAttFilterQuery === ('session_' + s.id));
+      sheetHTML += '<button type="button" class="filter-sheet-session-btn ' + (isAct ? 'active' : '') + '" data-filter-val="session_' + s.id + '">'
+        + '<div class="filter-sheet-session-btn-name">' + esc(s.label) + '</div>'
+        + '<div class="filter-sheet-session-btn-date">' + esc(s.date || 'بدون تاريخ') + '</div>'
+        + '</button>';
+    });
+    sheetHTML += '</div>';
+  }
+
+  sheetHTML += '</div></div>';
+  overlay.innerHTML = sheetHTML;
+  document.body.appendChild(overlay);
+
+  const closeSheet = () => {
+    overlay.classList.add('closing');
+    setTimeout(() => {
+      if(overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    }, 200);
+  };
+
+  overlay.onclick = (e) => {
+    if(e.target === overlay) closeSheet();
+  };
+
+  const btnClose = overlay.querySelector('#btnCloseAttFilterSheet');
+  if(btnClose) btnClose.onclick = closeSheet;
+
+  overlay.querySelectorAll('[data-filter-val]').forEach(el => {
+    el.onclick = () => {
+      const val = el.getAttribute('data-filter-val');
+      lessonAttFilterQuery = val;
+      const sel = $('#lessonAttFilter');
+      if(sel) sel.value = val;
+      closeSheet();
+      renderLessonDetail();
+    };
+  });
 }
 
 function openFastAttendanceScanModal(lesson){
