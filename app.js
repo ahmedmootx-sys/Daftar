@@ -12858,10 +12858,10 @@ async function optimizeStorageAction(){
 let currentSettingsSubtab = 'general';
 function switchSettingsSubtab(name){
   currentSettingsSubtab = name || 'general';
-  $('.settings-subtabs .subtab-btn').forEach(btn => {
+  $$('.settings-subtabs .subtab-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.settingsSubtab === currentSettingsSubtab);
   });
-  $('.settings-pane').forEach(p => {
+  $$('.settings-pane').forEach(p => {
     p.classList.toggle('active', p.id === 'pane_settings_' + currentSettingsSubtab);
   });
   if(currentSettingsSubtab === 'storage'){
@@ -13102,7 +13102,7 @@ function bindEvents(){
   if($('#btn_open_p2p_sync_settings')) $('#btn_open_p2p_sync_settings').onclick = () => { const L = curLesson() || (state.lessons && state.lessons[0]); if(L) openP2PLiveSyncModal(L); else alert('يرجى إنشاء أو فتح درس أولاً للمزامنة.'); };
   if($('#btn_optimize_storage')) $('#btn_optimize_storage').onclick = optimizeStorageAction;
 
-  $('.settings-subtabs .subtab-btn').forEach(btn => {
+  $$('.settings-subtabs .subtab-btn').forEach(btn => {
     btn.onclick = () => switchSettingsSubtab(btn.dataset.settingsSubtab);
   });
 
