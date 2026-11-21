@@ -30,6 +30,12 @@ try {
 
 /* ==================== محرك الأيقونات السادة (Modern Clean SVG Icons) ==================== */
 const ICONS = {
+  wifi: '<path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line>',
+  'credit-card': '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>',
+  'volume-2': '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>',
+  'hard-drive': '<line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line x1="10" y1="16" x2="10.01" y2="16"></line>',
+
   'chevron-up': '<polyline points="18 15 12 9 6 15"></polyline>',
   'arrow-up': '<line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline>',
   'arrow-down': '<line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline>',
@@ -329,8 +335,15 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v45';
+const APP_VERSION = 'v46';
 const CHANGELOG = {
+  v46: [
+    'التحضير السريع بالباركود وكاميرا الهاتف: تسجيل حضور الطلاب فورياً بمجرد توجيه كاميرا الهاتف لكود الطالب أو مسحه بقارئ الباركود (USB / Bluetooth) أو إدخال الكود، مع تأكيد صوتي نغمي فوري وبطاقة إشعار سريعة وتحديث لحظي للجدول وسجل الجلسة أوفلاين 100%',
+    'طباعة كارنيهات وبطاقات الطلاب مع كود QR: توليد وطباعة بطاقات هوية وكارنيهات ذكية أنيقة للطلاب (8 بطاقات في صفحة A4 - حجم كارنيه استاندارد) متضمنة صورة الطالب واسمه ومجموعته وهاتفه وكود الاستجابة السريعة Vector المخصص له',
+    'المزامنة اللحظية على الشبكة المحلية (Wi-Fi P2P): ربط مباشر ولحظي بين هاتف الأستاذ وهاتف المساعد على نفس شبكة الواي فاي بتقنية WebRTC DataChannel بدون أي سيرفر أو إنترنت لمزامنة تسجيل الحضور فورياً وبسرعة فائقة',
+    'محرك الأداء والتخزين الذكي (IndexedDB & Photos): عزل وتخزين صور الطلاب والأصول الضخمة داخل IndexedDB المقاومة للمسح لحماية ذاكرة المتصفح من امتلاء حد التخزين (5MB) وضمان سرعة فائقة مع فحص واحتساب مساحة الاستهلاك التخزيني',
+    'إعادة هيكلة وتنظيم الإعدادات وشريط الأدوات: تقسيم الإعدادات إلى 6 تبويبات فرعية منظمة (العامة، الحالات، الواتساب، النسخ والملفات، المزامنة، الأداء والتخزين) وإعادة ترتيب أزرار النسخ والدمج في مجموعات واضحة تمنع التزاحم والتشتت بالكامل وبأيقونات سادة موحدة'
+  ],
   v45: [
     'إصلاح وترقية عرض ترقيم الطلاب للأرقام الكبيرة: ضبط وتوسيع عمود الترتيب (م) ليتسع بسلاسة للأرقام ذات الـ 3 والـ 4 خانات (من 100 حتى 9999 طالب) ومنع كسر أو التفاف الرقم رأسياً في التقارير الشاملة، الشهرية، وكشوف الحضور',
     'دعم الترقيم الجدولي المتناسق (tabular-nums): محاذاة الأرقام ومنع تزاحم الحروف مع فئات ديناميكية تتكيف تلقائياً مع حجم الدفعة',
@@ -992,7 +1005,29 @@ let stateSaveTimer = null;
 function saveState(immediate = false){
   const doLocalStorageSave = () => {
     try{
-      const json = JSON.stringify(state);
+      let json = JSON.stringify(state);
+      if(json.length > 1800000 || (state.lessons && state.lessons.some(l => (l.students||[]).some(st => st.photo && st.photo.length > 500)))){
+        try {
+          const leanState = JSON.parse(json);
+          (leanState.lessons || []).forEach(l => {
+            (l.students || []).forEach(st => {
+              if(st.photo && st.photo.startsWith('data:')){
+                idbSaveStudentPhoto(st.id, st.photo).catch(()=>{});
+                st.photo = 'idb:' + st.id;
+              }
+            });
+          });
+          (leanState.archive || []).forEach(a => {
+            (a.students || []).forEach(st => {
+              if(st.photo && st.photo.startsWith('data:')){
+                idbSaveStudentPhoto(st.id, st.photo).catch(()=>{});
+                st.photo = 'idb:' + st.id;
+              }
+            });
+          });
+          json = JSON.stringify(leanState);
+        } catch(e){}
+      }
       localStorage.setItem(STORAGE_KEY, json);
       if(state && ((state.lessons && state.lessons.length > 0) || (state.archive && state.archive.length > 0))){
         try{ localStorage.setItem('daftar_emergency_backup', json); }catch(e){}
@@ -5623,6 +5658,7 @@ function renderSettings(){
   ).join('') || '<p class="muted">لا توجد مؤشرات.</p>';
 
   renderTgBotsList();
+  switchSettingsSubtab(currentSettingsSubtab);
 }
 
 /* ---------- الإشعارات والتذكيرات ---------- */
@@ -8691,11 +8727,12 @@ async function decryptImport(file){
 /* ---------- درع الحفظ التلقائي وقاعدة البيانات المقاومة للمسح (v42) ---------- */
 function idbOpen(){
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open('attendance-app', 2);
+    const req = indexedDB.open('attendance-app', 3);
     req.onupgradeneeded = (e) => {
       const db = req.result;
       if(!db.objectStoreNames.contains('handles')) db.createObjectStore('handles');
       if(!db.objectStoreNames.contains('appState')) db.createObjectStore('appState');
+      if(!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -11935,6 +11972,903 @@ function toggleDropdown(menuIdOrEl, btnIdOrEl){
   menu.hidden = false;
 }
 
+
+/* ==================== v46: التحضير السريع بالباركود وبطاقات الطلاب (Feature #1) ==================== */
+
+/* محرك الصوت النغمي الفوري (Web Audio API) */
+function playFastScanAudio(type = 'success'){
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    const now = ctx.currentTime;
+    if (type === 'success') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1320, now + 0.12);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (type === 'already') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(440, now + 0.1);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
+  } catch(e) {}
+}
+
+/* طباعة كارنيهات وبطاقات الطلاب (QR) */
+function openStudentBadgesModal(lesson){
+  if(!lesson){
+    alert('يرجى فتح درس أولاً لطباعة الكارنيهات.');
+    return;
+  }
+  const students = lesson.students || [];
+  if(students.length === 0){
+    alert('لا يوجد طلاب في هذا الدرس لطباعة بطاقاتهم.');
+    return;
+  }
+
+  const groups = lesson.groups || [];
+  let groupOptions = '<option value="">كل المجموعات (جميع الطلاب - ' + students.length + ')</option>';
+  groups.forEach(g => {
+    const cnt = students.filter(s => s.groupId === g.id).length;
+    groupOptions += '<option value="' + esc(g.id) + '">' + esc(g.name) + ' (' + cnt + ' طالب)</option>';
+  });
+  const unassignedCnt = students.filter(s => !s.groupId).length;
+  if(unassignedCnt > 0 && groups.length > 0){
+    groupOptions += '<option value="__none__">بدون مجموعة (' + unassignedCnt + ' طالب)</option>';
+  }
+
+  const html = '<div style="text-align:right;direction:rtl;line-height:1.6">'
+    + '<div class="form-row" style="margin-bottom:12px">'
+    +   '<label style="font-size:12.5px;font-weight:700">تصفية حسب المجموعة:</label>'
+    +   '<select id="sel_badge_group" style="width:100%;padding:8px 10px;font-size:13px;font-weight:700;border-radius:8px;border:1px solid var(--border)">'
+    +     groupOptions
+    +   '</select>'
+    + '</div>'
+    + '<div class="form-row" style="margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px">'
+    +   '<label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px">'
+    +     '<input type="checkbox" id="chk_badge_photo" checked> تضمين الصورة الشخصية'
+    +   '</label>'
+    +   '<label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px">'
+    +     '<input type="checkbox" id="chk_badge_guardian" checked> هاتف ولي الأمر'
+    +   '</label>'
+    + '</div>'
+    + '<div class="form-row" style="margin-bottom:14px">'
+    +   '<label style="font-size:12.5px;font-weight:700">عنوان الترويسة في الكارنيه:</label>'
+    +   '<input type="text" id="inp_badge_header" value="' + esc(state.settings.appTitle || lesson.name) + '" style="width:100%;padding:8px 10px;font-size:13px;border-radius:8px;border:1px solid var(--border)">'
+    + '</div>'
+    + '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:12px;color:var(--muted)">'
+    +   appIcon('info', 13) + ' يتم ترتيب البطاقات تلقائياً بنظام 8 بطاقات في صفحة A4 (حجم كارنيه استاندارد 85x54mm) مع خطوط تقطيع خفيفة وكود QR عالي الدقة Vector.'
+    + '</div>'
+    + '<div class="row-actions">'
+    +   '<button type="button" class="btn btn-primary" id="btn_do_print_badges">' + appIcon('printer', 14) + ' طباعة الكارنيهات الآن</button>'
+    +   '<button type="button" class="btn btn-outline" id="btn_cancel_badges">إلغاء</button>'
+    + '</div>'
+    + '</div>';
+
+  openModal('طباعة كارنيهات وبطاقات الطلاب (QR)', html);
+
+  $('#btn_cancel_badges').onclick = closeModal;
+  $('#btn_do_print_badges').onclick = () => {
+    const gid = $('#sel_badge_group').value;
+    const incPhoto = $('#chk_badge_photo').checked;
+    const incGuardian = $('#chk_badge_guardian').checked;
+    const customHeader = $('#inp_badge_header').value.trim() || lesson.name;
+
+    let targetStudents = students;
+    if(gid === '__none__') targetStudents = students.filter(s => !s.groupId);
+    else if(gid) targetStudents = students.filter(s => s.groupId === gid);
+
+    if(targetStudents.length === 0){
+      alert('لا يوجد طلاب في المجموعة المحددة.');
+      return;
+    }
+
+    closeModal();
+    buildAndPrintStudentBadges(lesson, targetStudents, {
+      header: customHeader,
+      incPhoto,
+      incGuardian
+    });
+  };
+}
+
+function buildAndPrintStudentBadges(lesson, students, opts){
+  const groups = lesson.groups || [];
+  const groupMap = new Map();
+  groups.forEach(g => groupMap.set(g.id, g.name));
+
+  let cardsHTML = '';
+  students.forEach((st, idx) => {
+    const grpName = st.groupId ? groupMap.get(st.groupId) || '' : '';
+    const stPhone = st.phone ? localPhone(st.phone) : '';
+    const stGuard = st.guardianPhone ? localPhone(st.guardianPhone) : '';
+
+    const payload = 'DAFTAR:ST:' + lesson.id + ':' + st.id;
+    let qrSVG = '';
+    try {
+      if (typeof qrcodegen !== 'undefined' && qrcodegen.encodeText) {
+        const qr = qrcodegen.encodeText(payload, qrcodegen.QrCode.Ecc.MEDIUM);
+        qrSVG = qr.toSvgString(2);
+      } else {
+        qrSVG = '<svg viewBox="0 0 20 20"><rect width="20" height="20" fill="#eee"/></svg>';
+      }
+    } catch(e){
+      qrSVG = '<svg viewBox="0 0 20 20"><rect width="20" height="20" fill="#eee"/></svg>';
+    }
+
+    const avatarHTML = (opts.incPhoto && st.photo)
+      ? '<img src="' + st.photo + '" class="badge-avatar-img" alt="">'
+      : '<span class="badge-avatar-initial">' + esc((st.name||'').trim().charAt(0) || '👤') + '</span>';
+
+    cardsHTML += '<div class="badge-card">'
+      + '<div class="badge-header">'
+      +   '<span class="badge-app-title">' + esc(opts.header) + '</span>'
+      +   (grpName ? '<span class="badge-group-pill">' + esc(grpName) + '</span>' : '<span class="badge-lesson-title">' + esc(lesson.name) + '</span>')
+      + '</div>'
+      + '<div class="badge-body">'
+      +   (opts.incPhoto ? '<div class="badge-avatar-wrap">' + avatarHTML + '</div>' : '')
+      +   '<div class="badge-info">'
+      +     '<div class="badge-st-name">' + esc(st.name) + '</div>'
+      +     (stPhone ? '<div class="badge-st-phone">' + appIcon('phone', 10) + ' ' + esc(stPhone) + '</div>' : '')
+      +     (opts.incGuardian && stGuard ? '<div class="badge-st-guardian">' + appIcon('user', 10) + ' ' + esc(stGuard) + '</div>' : '')
+      +   '</div>'
+      +   '<div class="badge-qr-wrap">' + qrSVG + '</div>'
+      + '</div>'
+      + '<div class="badge-footer">'
+      +   '<span>رقم: #' + (idx + 1) + '</span>'
+      +   '<span>بطاقة طالب معتمدة</span>'
+      +   '<span>' + esc(lesson.name) + '</span>'
+      + '</div>'
+      + '</div>';
+  });
+
+  const printArea = $('#printArea');
+  if(!printArea) return;
+  printArea.innerHTML = '<div class="badge-print-container">'
+    + '<div class="badge-grid">'
+    + cardsHTML
+    + '</div>'
+    + '</div>';
+
+  const styleRule = $('#printPageRule');
+  if(styleRule){
+    styleRule.textContent = '@page{size:A4 portrait;margin:8mm}body>*:not(#printArea){display:none!important}#printArea{display:block!important}';
+  }
+
+  window.print();
+
+  setTimeout(() => {
+    if(styleRule) styleRule.textContent = '';
+    printArea.innerHTML = '';
+  }, 1000);
+}
+
+/* شاشة التحضير السريع (كاميرا / باركود) */
+let fastScanVideoTrack = null;
+let fastScanAnimFrame = null;
+
+function stopFastScanCamera(){
+  if(fastScanAnimFrame){
+    cancelAnimationFrame(fastScanAnimFrame);
+    fastScanAnimFrame = null;
+  }
+  if(fastScanVideoTrack){
+    fastScanVideoTrack.stop();
+    fastScanVideoTrack = null;
+  }
+}
+
+function openFastAttendanceScanModal(lesson){
+  if(!lesson){
+    alert('يرجى فتح درس أولاً.');
+    return;
+  }
+  const sessions = lesson.sessions || [];
+  if(sessions.length === 0){
+    alert('لا توجد حصص مسجلة في هذا الدرس.');
+    return;
+  }
+
+  const today = todayStr();
+  let defaultSess = sessions.find(s => s.date === today) || sessions[0];
+  const eff = effectiveStatuses(lesson);
+  const defaultStatus = eff[0] ? eff[0].id : 'st_done';
+
+  let sessOptions = sessions.map(s => {
+    return '<option value="' + s.id + '"' + (s.id === defaultSess.id ? ' selected' : '') + '>'
+      + esc(s.label) + (s.date ? ' (' + s.date + ')' : '')
+      + (s.date === today ? ' [حصة اليوم]' : '')
+      + '</option>';
+  }).join('');
+
+  let statusOptions = eff.map(s => {
+    return '<option value="' + s.id + '"' + (s.id === defaultStatus ? ' selected' : '') + '>'
+      + esc(s.label)
+      + '</option>';
+  }).join('');
+
+  const modalHTML = '<div class="fast-scan-box">'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
+    +   '<div>'
+    +     '<label style="font-size:12px;font-weight:700">الحصة المستهدفة:</label>'
+    +     '<select id="sel_fast_session" style="width:100%;padding:6px 8px;font-size:12.5px;font-weight:700;border-radius:6px;border:1px solid var(--border)">'
+    +       sessOptions
+    +     '</select>'
+    +   '</div>'
+    +   '<div>'
+    +     '<label style="font-size:12px;font-weight:700">حالة التسجيل:</label>'
+    +     '<select id="sel_fast_status" style="width:100%;padding:6px 8px;font-size:12.5px;font-weight:700;border-radius:6px;border:1px solid var(--border)">'
+    +       statusOptions
+    +     '</select>'
+    +   '</div>'
+    + '</div>'
+    + '<div class="fast-scan-video-wrap" id="fast_video_container">'
+    +   '<video id="fast_scan_video" class="fast-scan-video" playsinline muted></video>'
+    +   '<canvas id="fast_scan_canvas" hidden></canvas>'
+    +   '<div class="fast-scan-laser"></div>'
+    +   '<div id="fast_camera_overlay" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,0.8);color:#fff;font-size:12.5px;font-weight:700">'
+    +     '<button type="button" class="btn btn-primary btn-sm" id="btn_toggle_fast_camera">' + appIcon('camera', 14) + ' تشغيل الكاميرا للمسح</button>'
+    +   '</div>'
+    + '</div>'
+    + '<div style="margin-bottom:10px">'
+    +   '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">'
+    +     '<label style="font-size:12px;font-weight:700">مسح بالباركود / بحث بالهاتف أو الكود:</label>'
+    +     '<span id="fast_scanned_count_badge" style="font-size:11px;font-weight:800;color:var(--primary)">تم تحضير 0 في الجلسة</span>'
+    +   '</div>'
+    +   '<input type="text" id="inp_fast_barcode" class="fast-scan-input" placeholder="وجّه قارئ الباركود أو اكتب الكود / الهاتف واضغط Enter..." autocomplete="off" autofocus>'
+    + '</div>'
+    + '<div id="fast_scan_result_area"></div>'
+    + '<div style="margin-top:10px">'
+    +   '<div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:4px">سجل الحضور اللحظي في هذه الجلسة:</div>'
+    +   '<div id="fast_scan_history" class="fast-scan-history">'
+    +     '<div style="text-align:center;padding:12px;color:var(--muted);font-size:11.5px">بانتظار مسح أول طالب...</div>'
+    +   '</div>'
+    + '</div>'
+    + '</div>';
+
+  openModal('التحضير السريع (كاميرا / باركود)', modalHTML);
+
+  const inp = $('#inp_fast_barcode');
+  if(inp) setTimeout(() => inp.focus(), 150);
+
+  let cameraActive = false;
+  const toggleBtn = $('#btn_toggle_fast_camera');
+  const overlay = $('#fast_camera_overlay');
+  const video = $('#fast_scan_video');
+  const canvas = $('#fast_scan_canvas');
+
+  function startCamera(){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      alert('الكاميرا غير مدعومة في هذا المتصفح.');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      .then(stream => {
+        fastScanVideoTrack = stream.getVideoTracks()[0];
+        video.srcObject = stream;
+        video.play();
+        cameraActive = true;
+        if(overlay) overlay.style.display = 'none';
+        scanCameraLoop();
+      })
+      .catch(err => {
+        alert('تعذر فتح الكاميرا: ' + err.message);
+      });
+  }
+
+  function scanCameraLoop(){
+    if(!cameraActive || !video || video.readyState !== video.HAVE_ENOUGH_DATA){
+      fastScanAnimFrame = requestAnimationFrame(scanCameraLoop);
+      return;
+    }
+    const ctx = canvas.getContext('2d');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    if(typeof jsQR === 'function'){
+      const code = jsQR(imgData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+      if(code && code.data){
+        handleScanPayload(code.data);
+      }
+    }
+    fastScanAnimFrame = requestAnimationFrame(scanCameraLoop);
+  }
+
+  if(toggleBtn) toggleBtn.onclick = startCamera;
+
+  let lastScannedPayload = '';
+  let lastScannedTime = 0;
+
+  function handleScanPayload(payloadStr){
+    const now = Date.now();
+    const raw = String(payloadStr).trim();
+    if(raw === lastScannedPayload && (now - lastScannedTime < 1800)){
+      return;
+    }
+    lastScannedPayload = raw;
+    lastScannedTime = now;
+
+    let targetStudent = null;
+    const students = lesson.students || [];
+
+    if(raw.startsWith('DAFTAR:ST:')){
+      const parts = raw.split(':');
+      const stId = parts[3];
+      targetStudent = students.find(s => s.id === stId);
+    } else {
+      const cleanQ = raw.replace(/\D/g, '');
+      targetStudent = students.find(s => s.id === raw)
+        || students.find(s => s.phone && s.phone.replace(/\D/g, '').endsWith(cleanQ) && cleanQ.length >= 6)
+        || students.find(s => s.guardianPhone && s.guardianPhone.replace(/\D/g, '').endsWith(cleanQ) && cleanQ.length >= 6)
+        || students.find(s => normalizeForSearch(s.name) === normalizeForSearch(raw));
+      
+      if(!targetStudent && !isNaN(parseInt(raw, 10))){
+        const orderNum = parseInt(raw, 10);
+        if(orderNum > 0 && orderNum <= students.length){
+          targetStudent = students[orderNum - 1];
+        }
+      }
+    }
+
+    if(!targetStudent){
+      playFastScanAudio('already');
+      showScanResultCard(null, raw, false, 'لم يتم العثور على طالب يطابق هذا الكود!');
+      return;
+    }
+
+    const sessId = $('#sel_fast_session').value;
+    const statusId = $('#sel_fast_status').value;
+    if(!lesson.records) lesson.records = {};
+    if(!lesson.records[targetStudent.id]) lesson.records[targetStudent.id] = {};
+
+    const existing = lesson.records[targetStudent.id][sessId];
+    const isAlreadyPresent = (existing && existing.status === statusId);
+
+    lesson.records[targetStudent.id][sessId] = {
+      status: statusId,
+      note: 'مسح سريع ' + formatTime12(new Date().toTimeString().slice(0,5))
+    };
+
+    saveState();
+    if(typeof updateStatusCellUI === 'function') updateStatusCellUI(targetStudent.id, sessId, statusId);
+    if(typeof updateSessionCounterUI === 'function') updateSessionCounterUI(lesson, sessId);
+
+    broadcastP2PRecord(lesson.id, targetStudent.id, sessId, statusId);
+
+    playFastScanAudio(isAlreadyPresent ? 'already' : 'success');
+    showScanResultCard(targetStudent, raw, true, isAlreadyPresent ? 'حاضر بالفعل في هذه الحصة!' : 'تم تسجيل الحضور بنجاح');
+    addFastScanHistory(targetStudent, sessId, statusId);
+
+    if(inp){
+      inp.value = '';
+      inp.focus();
+    }
+  }
+
+  function showScanResultCard(st, rawCode, success, msg){
+    const area = $('#fast_scan_result_area');
+    if(!area) return;
+    if(!success || !st){
+      area.innerHTML = '<div class="fast-scan-result-card already">'
+        + '<div style="font-size:22px;color:#d97706">' + appIcon('alert-triangle', 22) + '</div>'
+        + '<div><div style="font-weight:900;color:#92400e">' + esc(msg) + '</div><div style="font-size:11px;color:#b45309">الكود المدخل: ' + esc(rawCode) + '</div></div>'
+        + '</div>';
+      return;
+    }
+    const eff = effectiveStatuses(lesson);
+    const stObj = eff.find(x => x.id === $('#sel_fast_status').value);
+    const statusLabel = stObj ? stObj.label : 'حاضر';
+
+    area.innerHTML = '<div class="fast-scan-result-card">'
+      + (st.photo ? '<img src="' + st.photo + '" style="width:44px;height:44px;border-radius:8px;object-fit:cover">' : '<div style="width:44px;height:44px;border-radius:8px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:var(--primary)">' + esc(st.name.charAt(0)) + '</div>')
+      + '<div style="flex:1">'
+      +   '<div style="font-size:14px;font-weight:900;color:#15803d">' + esc(st.name) + '</div>'
+      +   '<div style="font-size:11.5px;color:#166534;font-weight:700">' + esc(msg) + ' (' + esc(statusLabel) + ') · ' + formatTime12(new Date().toTimeString().slice(0,5)) + '</div>'
+      + '</div>'
+      + '</div>';
+  }
+
+  let sessionScansCount = 0;
+  function addFastScanHistory(st, sessId, statusId){
+    sessionScansCount++;
+    const badge = $('#fast_scanned_count_badge');
+    if(badge) badge.textContent = 'تم تحضير ' + sessionScansCount + ' في الجلسة';
+
+    const historyBox = $('#fast_scan_history');
+    if(!historyBox) return;
+    if(sessionScansCount === 1) historyBox.innerHTML = '';
+
+    const row = document.createElement('div');
+    row.className = 'fast-scan-item';
+    row.innerHTML = '<div>'
+      + '<span style="color:var(--primary);margin-left:6px">#' + sessionScansCount + '</span>'
+      + '<span>' + esc(st.name) + '</span>'
+      + '</div>'
+      + '<div style="display:flex;align-items:center;gap:6px">'
+      + '<span style="color:var(--muted);font-size:11px">' + formatTime12(new Date().toTimeString().slice(0,5)) + '</span>'
+      + '<button type="button" class="btn btn-outline btn-sm" style="padding:1px 6px;font-size:10px" data-undo-st="' + st.id + '">تراجع</button>'
+      + '</div>';
+
+    row.querySelector('[data-undo-st]').onclick = () => {
+      if(lesson.records && lesson.records[st.id]){
+        delete lesson.records[st.id][sessId];
+        saveState();
+        if(typeof updateStatusCellUI === 'function') updateStatusCellUI(st.id, sessId, '');
+        if(typeof updateSessionCounterUI === 'function') updateSessionCounterUI(lesson, sessId);
+        row.remove();
+        showToastMessage('تم إلغاء تسجيل ' + st.name);
+      }
+    };
+
+    historyBox.prepend(row);
+  }
+
+  if(inp){
+    inp.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter'){
+        e.preventDefault();
+        const val = inp.value.trim();
+        if(val) handleScanPayload(val);
+      }
+    });
+  }
+
+  const modalCloseBtn = $('#modalClose');
+  if(modalCloseBtn){
+    const oldClose = modalCloseBtn.onclick;
+    modalCloseBtn.onclick = () => {
+      stopFastScanCamera();
+      if(typeof oldClose === 'function') oldClose();
+      else closeModal();
+    };
+  }
+}
+
+/* ==================== v46: المزامنة اللحظية على نفس الشبكة P2P (Feature #4) ==================== */
+let p2pPeer = null;
+let p2pDataChannel = null;
+let p2pIsConnected = false;
+
+const localBus = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('daftar_local_bus') : null;
+if(localBus){
+  localBus.onmessage = (e) => {
+    const data = e.data;
+    if(data && data.type === 'ATTENDANCE_RECORD'){
+      applyRemoteAttendanceRecord(data);
+    }
+  };
+}
+
+function broadcastP2PRecord(lessonId, studentId, sessionId, status, note = ''){
+  const packet = {
+    type: 'ATTENDANCE_RECORD',
+    lessonId,
+    studentId,
+    sessionId,
+    status,
+    note,
+    time: Date.now()
+  };
+  if(localBus){
+    try { localBus.postMessage(packet); } catch(e){}
+  }
+  if(p2pDataChannel && p2pDataChannel.readyState === 'open'){
+    try { p2pDataChannel.send(JSON.stringify(packet)); } catch(e){}
+  }
+}
+
+function applyRemoteAttendanceRecord(pkt){
+  if(!pkt || !pkt.lessonId || !pkt.studentId || !pkt.sessionId) return;
+  const L = (state.lessons || []).find(l => l.id === pkt.lessonId);
+  if(!L) return;
+  if(!L.records) L.records = {};
+  if(!L.records[pkt.studentId]) L.records[pkt.studentId] = {};
+  L.records[pkt.studentId][pkt.sessionId] = {
+    status: pkt.status,
+    note: pkt.note || 'مزامنة لحظية'
+  };
+  saveState();
+  if(typeof updateStatusCellUI === 'function') updateStatusCellUI(pkt.studentId, pkt.sessionId, pkt.status);
+  if(typeof updateSessionCounterUI === 'function') updateSessionCounterUI(L, pkt.sessionId);
+}
+
+function openP2PLiveSyncModal(lesson){
+  if(!lesson){
+    alert('يرجى فتح درس أولاً للمزامنة.');
+    return;
+  }
+
+  const modalHTML = '<div class="p2p-sync-box">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'
+    +   '<span class="p2p-status-pill ' + (p2pIsConnected ? 'connected' : '') + '" id="p2p_pill">'
+    +     appIcon('wifi', 13) + ' <span id="p2p_pill_text">' + (p2pIsConnected ? 'متصل بجهاز آخر (Wi-Fi حي)' : 'غير متصل (بانتظار الربط)') + '</span>'
+    +   '</span>'
+    + '</div>'
+    + '<div class="lesson-subtabs" style="margin-bottom:12px">'
+    +   '<button type="button" class="subtab-btn active" id="tab_p2p_host">' + appIcon('share-2', 13) + ' الجهاز الرئيسي (المضيف)</button>'
+    +   '<button type="button" class="subtab-btn" id="tab_p2p_client">' + appIcon('camera', 13) + ' الجهاز الثاني (المساعد)</button>'
+    + '</div>'
+    + '<div id="panel_p2p_host">'
+    +   '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">وجّه كاميرا هاتف المساعد لمسح هذا الكود المباشر للربط الفوري على نفس شبكة الواي فاي بدون إنترنت:</p>'
+    +   '<div class="p2p-qr-container" id="p2p_host_qr_wrap">'
+    +     '<div style="font-size:12px;color:var(--muted)">جاري توليد كود الربط...</div>'
+    +   '</div>'
+    +   '<div style="text-align:center;margin-top:8px">'
+    +     '<button type="button" class="btn btn-outline btn-sm" id="btn_host_scan_client">' + appIcon('camera', 12) + ' مسح كود الرد من هاتف المساعد</button>'
+    +   '</div>'
+    + '</div>'
+    + '<div id="panel_p2p_client" style="display:none">'
+    +   '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">اضغط على الزر أدناه لمسح كود الربط الظاهر على شاشة هاتف الأستاذ:</p>'
+    +   '<div style="text-align:center;margin-bottom:12px">'
+    +     '<button type="button" class="btn btn-primary" id="btn_client_scan_host">' + appIcon('camera', 14) + ' فتح الكاميرا لمسح كود المضيف</button>'
+    +   '</div>'
+    +   '<div id="p2p_client_answer_wrap" style="display:none">'
+    +     '<div class="p2p-qr-container" id="p2p_client_qr_wrap"></div>'
+    +     '<p style="font-size:11.5px;color:var(--muted);text-align:center">امسح هذا الكود بكاميرا هاتف الأستاذ لإتمام الاتصال.</p>'
+    +   '</div>'
+    + '</div>'
+    + '<div id="p2p_actions_bar" style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;display:flex;justify-content:space-between;align-items:center">'
+    +   '<button type="button" class="btn btn-outline btn-sm" id="btn_p2p_send_current_session">' + appIcon('refresh', 12) + ' إرسال كامل حضور الحصة الحالية</button>'
+    +   '<button type="button" class="btn btn-outline btn-sm" id="btn_close_p2p">إغلاق</button>'
+    + '</div>'
+    + '</div>';
+
+  openModal('المزامنة اللحظية (Wi-Fi P2P)', modalHTML);
+
+  $('#btn_close_p2p').onclick = closeModal;
+
+  $('#btn_p2p_send_current_session').onclick = () => {
+    const today = todayStr();
+    const curSess = (lesson.sessions || []).find(s => s.date === today) || (lesson.sessions && lesson.sessions[0]);
+    if(!curSess){
+      alert('لا توجد حصة لإرسالها.');
+      return;
+    }
+    const recs = {};
+    (lesson.students || []).forEach(st => {
+      const r = (lesson.records && lesson.records[st.id] && lesson.records[st.id][curSess.id]);
+      if(r && r.status) recs[st.id] = r;
+    });
+    const packet = {
+      type: 'BULK_SESSION_SYNC',
+      lessonId: lesson.id,
+      sessionId: curSess.id,
+      records: recs
+    };
+    if(p2pDataChannel && p2pDataChannel.readyState === 'open'){
+      p2pDataChannel.send(JSON.stringify(packet));
+      showToastMessage('تم إرسال حضور الحصة بالكامل للجهاز الآخر.');
+    } else {
+      alert('الأجهزة غير متصلة ببعضها حالياً.');
+    }
+  };
+
+  $('#tab_p2p_host').onclick = () => {
+    $('#tab_p2p_host').classList.add('active');
+    $('#tab_p2p_client').classList.remove('active');
+    $('#panel_p2p_host').style.display = 'block';
+    $('#panel_p2p_client').style.display = 'none';
+  };
+  $('#tab_p2p_client').onclick = () => {
+    $('#tab_p2p_client').classList.add('active');
+    $('#tab_p2p_host').classList.remove('active');
+    $('#panel_p2p_host').style.display = 'none';
+    $('#panel_p2p_client').style.display = 'block';
+  };
+
+  $('#btn_client_scan_host').onclick = () => {
+    scanP2PCode('وجّه الكاميرا لكود المضيف الظاهر على شاشة هاتف الأستاذ:', (scannedSDP) => {
+      try {
+        const offerObj = JSON.parse(atob(scannedSDP));
+        p2pPeer = new RTCPeerConnection({ iceServers: [] });
+        p2pPeer.ondatachannel = (e) => {
+          p2pDataChannel = e.channel;
+          setupDataChannelEvents(p2pDataChannel);
+        };
+        p2pPeer.onicecandidate = (e) => {
+          if(!e.candidate && p2pPeer.localDescription){
+            const wrap = $('#p2p_client_qr_wrap');
+            const box = $('#p2p_client_answer_wrap');
+            if(wrap && box){
+              box.style.display = 'block';
+              const compactSDP = btoa(JSON.stringify(p2pPeer.localDescription));
+              if(typeof qrcodegen !== 'undefined' && qrcodegen.encodeText){
+                const qr = qrcodegen.encodeText(compactSDP, qrcodegen.QrCode.Ecc.LOW);
+                wrap.innerHTML = qr.toSvgString(2);
+              } else {
+                wrap.innerHTML = '<div>' + compactSDP.slice(0, 40) + '...</div>';
+              }
+            }
+          }
+        };
+        p2pPeer.setRemoteDescription(offerObj).then(() => {
+          return p2pPeer.createAnswer();
+        }).then(answer => {
+          return p2pPeer.setLocalDescription(answer);
+        }).catch(err => {
+          alert('فشل تهيئة الاتصال: ' + err.message);
+        });
+      } catch(err){
+        alert('كود الربط غير صالح أو تالف.');
+      }
+    });
+  };
+
+  $('#btn_host_scan_client').onclick = () => {
+    scanP2PCode('وجّه الكاميرا لكود الرد الظاهر على شاشة هاتف المساعد:', (scannedSDP) => {
+      try {
+        const answerObj = JSON.parse(atob(scannedSDP));
+        if(p2pPeer){
+          p2pPeer.setRemoteDescription(answerObj).then(() => {
+            showToastMessage('تم تسجيل رد المساعد وتثبيت الاتصال المباشر بنجاح!');
+          }).catch(err => {
+            alert('فشل تثبيت رد المساعد: ' + err.message);
+          });
+        }
+      } catch(err){
+        alert('كود الرد غير صالح.');
+      }
+    });
+  };
+
+
+  initHostP2P();
+}
+
+
+function scanP2PCode(promptText, onScanned){
+  const scanModalHTML = '<div style="text-align:right;direction:rtl">'
+    + '<p style="font-size:12.5px;font-weight:700;margin-bottom:8px">' + esc(promptText) + '</p>'
+    + '<div class="fast-scan-video-wrap" style="max-height:220px;aspect-ratio:16/9;margin-bottom:10px">'
+    +   '<video id="p2p_scan_video" class="fast-scan-video" playsinline muted></video>'
+    +   '<canvas id="p2p_scan_canvas" hidden></canvas>'
+    +   '<div class="fast-scan-laser"></div>'
+    + '</div>'
+    + '<div style="margin-bottom:10px">'
+    +   '<label style="font-size:11.5px;color:var(--muted);display:block;margin-bottom:4px">أو الصق كود الربط هنا مباشرة:</label>'
+    +   '<input type="text" id="inp_p2p_manual_code" placeholder="الصق الكود هنا واضغط تطبيق..." style="width:100%;padding:8px;font-size:12px;border:1px solid var(--border);border-radius:6px;box-sizing:border-box">'
+    + '</div>'
+    + '<div class="row-actions">'
+    +   '<button type="button" class="btn btn-primary btn-sm" id="btn_apply_p2p_manual">' + appIcon('check', 12) + ' تطبيق الكود</button>'
+    +   '<button type="button" class="btn btn-outline btn-sm" id="btn_cancel_p2p_scan">إلغاء</button>'
+    + '</div>'
+    + '</div>';
+
+  openModal('مسح كود المزامنة', scanModalHTML);
+
+  let streamTrack = null;
+  let animId = null;
+  const video = $('#p2p_scan_video');
+  const canvas = $('#p2p_scan_canvas');
+
+  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && video && canvas){
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      .then(stream => {
+        streamTrack = stream.getVideoTracks()[0];
+        video.srcObject = stream;
+        video.play();
+        const loop = () => {
+          if(!streamTrack) return;
+          if(video.readyState === video.HAVE_ENOUGH_DATA){
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            if(typeof jsQR === 'function'){
+              const code = jsQR(imgData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+              if(code && code.data){
+                cleanup();
+                closeModal();
+                onScanned(code.data);
+                return;
+              }
+            }
+          }
+          animId = requestAnimationFrame(loop);
+        };
+        animId = requestAnimationFrame(loop);
+      })
+      .catch(()=>{});
+  }
+
+  function cleanup(){
+    if(animId) cancelAnimationFrame(animId);
+    if(streamTrack) streamTrack.stop();
+  }
+
+  $('#btn_cancel_p2p_scan').onclick = () => { cleanup(); closeModal(); };
+  $('#btn_apply_p2p_manual').onclick = () => {
+    const val = $('#inp_p2p_manual_code').value.trim();
+    if(val){
+      cleanup();
+      closeModal();
+      onScanned(val);
+    } else {
+      alert('يرجى لصق الكود أولاً.');
+    }
+  };
+}
+
+function initHostP2P(){
+  if(typeof RTCPeerConnection === 'undefined') return;
+  try {
+    p2pPeer = new RTCPeerConnection({ iceServers: [] });
+    p2pDataChannel = p2pPeer.createDataChannel('daftar_live_sync');
+    setupDataChannelEvents(p2pDataChannel);
+
+    p2pPeer.onicecandidate = (e) => {
+      if(!e.candidate && p2pPeer.localDescription){
+        renderP2POfferQR(p2pPeer.localDescription);
+      }
+    };
+
+    p2pPeer.createOffer().then(offer => p2pPeer.setLocalDescription(offer));
+  } catch(e){
+    console.error('initHostP2P error:', e);
+  }
+}
+
+function renderP2POfferQR(desc){
+  const wrap = $('#p2p_host_qr_wrap');
+  if(!wrap) return;
+  try {
+    const compactSDP = btoa(JSON.stringify(desc));
+    if (typeof qrcodegen !== 'undefined' && qrcodegen.encodeText) {
+      const qr = qrcodegen.encodeText(compactSDP, qrcodegen.QrCode.Ecc.LOW);
+      wrap.innerHTML = qr.toSvgString(2);
+    } else {
+      wrap.innerHTML = '<div>' + compactSDP.slice(0, 50) + '...</div>';
+    }
+  } catch(e){
+    wrap.innerHTML = '<div style="color:red">فشل توليد كود الـ QR: الحجم كبير</div>';
+  }
+}
+
+function setupDataChannelEvents(dc){
+  dc.onopen = () => {
+    p2pIsConnected = true;
+    const pill = $('#p2p_pill');
+    const txt = $('#p2p_pill_text');
+    if(pill) pill.classList.add('connected');
+    if(txt) txt.textContent = 'متصل بجهاز آخر (Wi-Fi حي)';
+    showToastMessage('تم الاتصال المباشر بالجهاز الآخر بنجاح!');
+  };
+  dc.onclose = () => {
+    p2pIsConnected = false;
+    const pill = $('#p2p_pill');
+    const txt = $('#p2p_pill_text');
+    if(pill) pill.classList.remove('connected');
+    if(txt) txt.textContent = 'غير متصل';
+  };
+  dc.onmessage = (e) => {
+    try {
+      const pkt = JSON.parse(e.data);
+      if(pkt.type === 'ATTENDANCE_RECORD'){
+        applyRemoteAttendanceRecord(pkt);
+        showToastMessage('تم استلام تسجيل حضور من الهاتف الآخر');
+      } else if(pkt.type === 'BULK_SESSION_SYNC'){
+        applyBulkRemoteSession(pkt);
+        showToastMessage('تم استلام وتحديث كشف الحصة بالكامل من الهاتف الآخر');
+      }
+    } catch(err){}
+  };
+}
+
+function applyBulkRemoteSession(pkt){
+  if(!pkt || !pkt.lessonId || !pkt.sessionId || !pkt.records) return;
+  const L = (state.lessons || []).find(l => l.id === pkt.lessonId);
+  if(!L) return;
+  if(!L.records) L.records = {};
+  Object.keys(pkt.records).forEach(stId => {
+    if(!L.records[stId]) L.records[stId] = {};
+    L.records[stId][pkt.sessionId] = pkt.records[stId];
+  });
+  saveState();
+  if(typeof renderLessonDetail === 'function' && currentLessonId === L.id){
+    renderLessonDetail();
+  }
+}
+
+/* ==================== v46: محرك الأداء والتخزين الذكي IndexedDB (Feature #5) ==================== */
+
+async function idbSaveStudentPhoto(studentId, photoDataUrl){
+  if(!studentId || !photoDataUrl) return;
+  return idbSetStore('photos', String(studentId), photoDataUrl);
+}
+async function idbGetStudentPhoto(studentId){
+  if(!studentId) return null;
+  return idbGetStore('photos', String(studentId));
+}
+
+async function hydratePhotosFromIdb(){
+  try {
+    let changed = false;
+    if(state && state.lessons){
+      for(const l of state.lessons){
+        for(const st of (l.students || [])){
+          if(st.photo && st.photo.startsWith('idb:')){
+            const id = st.photo.replace('idb:', '');
+            const p = await idbGetStudentPhoto(id);
+            if(p){ st.photo = p; changed = true; }
+          }
+        }
+      }
+    }
+    if(changed && typeof renderLessonDetail === 'function' && currentLessonId){
+      renderLessonDetail();
+    }
+  } catch(e){}
+}
+
+async function updateStorageUsageUI(){
+  try {
+    const txt = $('#storageUsageText');
+    const bar = $('#storageUsageBar');
+    if(!txt || !bar) return;
+    if(navigator.storage && navigator.storage.estimate){
+      const est = await navigator.storage.estimate();
+      const usedMB = ((est.usage || 0) / (1024 * 1024)).toFixed(1);
+      const quotaMB = ((est.quota || 0) / (1024 * 1024)).toFixed(0);
+      const pct = Math.max(1, Math.min(100, Math.round(((est.usage || 0) / (est.quota || 1)) * 100)));
+      txt.textContent = usedMB + ' ميجابايت من ' + (quotaMB > 1024 ? (quotaMB/1024).toFixed(1) + ' جيجابايت' : quotaMB + ' ميجابايت') + ' (' + pct + '%)';
+      bar.style.width = pct + '%';
+    } else {
+      txt.textContent = 'مدعوم في متصفحك';
+      bar.style.width = '10%';
+    }
+  } catch(e){}
+}
+
+async function optimizeStorageAction(){
+  try {
+    showToastMessage('جاري فحص وضغط مساحة التخزين...');
+    if(state && state.lessons){
+      for(const l of state.lessons){
+        for(const st of (l.students || [])){
+          if(st.photo && st.photo.startsWith('data:')){
+            await idbSaveStudentPhoto(st.id, st.photo);
+          }
+        }
+      }
+    }
+    await idbSaveAppState(state);
+    saveState(true);
+    await updateStorageUsageUI();
+    showToastMessage('تم فحص وضغط مساحة التخزين وحماية قاعدة البيانات بنجاح.');
+  } catch(e){
+    alert('حدث خطأ أثناء فحص التخزين: ' + e.message);
+  }
+}
+
+/* ==================== v46: تنظيم تبويبات الإعدادات (Feature #6) ==================== */
+let currentSettingsSubtab = 'general';
+function switchSettingsSubtab(name){
+  currentSettingsSubtab = name || 'general';
+  $('.settings-subtabs .subtab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.settingsSubtab === currentSettingsSubtab);
+  });
+  $('.settings-pane').forEach(p => {
+    p.classList.toggle('active', p.id === 'pane_settings_' + currentSettingsSubtab);
+  });
+  if(currentSettingsSubtab === 'storage'){
+    updateStorageUsageUI();
+  }
+}
+
 function bindEvents(){
   window.addEventListener('popstate', handleAppBack);
 
@@ -12161,6 +13095,17 @@ function bindEvents(){
   /* v30: المراسلة التسلسلية وإضافة الاختبار والنسخ السحابي */
   if($('#seqMsgBtn')) $('#seqMsgBtn').onclick = () => { const L = curLesson(); if(L) openSequentialMessagingModal(L); };
   if($('#addExamBtn')) $('#addExamBtn').onclick = () => { const L = curLesson(); if(L) addExamModal(L, null); };
+  /* v46: أزرار التحضير السريع، الكارنيهات، المزامنة اللحظية، وتبويبات الإعدادات */
+  if($('#fastScanAttendanceBtn')) $('#fastScanAttendanceBtn').onclick = () => { const L = curLesson(); if(L) openFastAttendanceScanModal(L); };
+  if($('#printBadgesBtn')) $('#printBadgesBtn').onclick = () => { const L = curLesson(); if(L) openStudentBadgesModal(L); };
+  if($('#p2pSyncBtn')) $('#p2pSyncBtn').onclick = () => { const L = curLesson(); if(L) openP2PLiveSyncModal(L); };
+  if($('#btn_open_p2p_sync_settings')) $('#btn_open_p2p_sync_settings').onclick = () => { const L = curLesson() || (state.lessons && state.lessons[0]); if(L) openP2PLiveSyncModal(L); else alert('يرجى إنشاء أو فتح درس أولاً للمزامنة.'); };
+  if($('#btn_optimize_storage')) $('#btn_optimize_storage').onclick = optimizeStorageAction;
+
+  $('.settings-subtabs .subtab-btn').forEach(btn => {
+    btn.onclick = () => switchSettingsSubtab(btn.dataset.settingsSubtab);
+  });
+
   if($('#cloudShareBtn')) $('#cloudShareBtn').onclick = cloudShareBackup;
   if($('#tgBackupBtn')) $('#tgBackupBtn').onclick = telegramBackup;
   if($('#addTgBotBtn')) $('#addTgBotBtn').onclick = () => addTgBotModal();

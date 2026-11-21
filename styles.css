@@ -1454,3 +1454,349 @@ body.lite-mode .lesson-card {
     text-align:center !important;
   }
 }
+
+
+/* ==================== v46: التحديثات الكبرى (Features #1, #4, #5, #6) ==================== */
+
+/* تنظيم وتبويبات الإعدادات (Settings Subtabs) */
+.settings-subtabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--border);
+  -webkit-overflow-scrolling: touch;
+}
+.settings-subtabs .subtab-btn {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.settings-pane {
+  display: none;
+}
+.settings-pane.active {
+  display: block;
+}
+.settings-group-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.settings-group-card h4 {
+  font-size: 13.5px;
+  font-weight: 800;
+  margin: 0 0 4px;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.settings-group-card p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+
+/* طباعة كارنيهات وبطاقات الطلاب (Student ID Badges) */
+.badge-print-container {
+  padding: 10px;
+  direction: rtl;
+  background: #fff;
+}
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  box-sizing: border-box;
+}
+.badge-card {
+  border: 1.5px dashed #94a3b8;
+  border-radius: 10px;
+  padding: 10px;
+  box-sizing: border-box;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 195px;
+  page-break-inside: avoid;
+  position: relative;
+  overflow: hidden;
+}
+.badge-header {
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.badge-app-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--primary);
+}
+.badge-lesson-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.badge-group-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  background: #f1f5f9;
+  color: #334155;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+}
+.badge-body {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 1;
+}
+.badge-avatar-wrap {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.badge-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.badge-avatar-initial {
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--primary);
+}
+.badge-info {
+  flex: 1;
+  min-width: 0;
+}
+.badge-st-name {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #0f172a;
+  margin-bottom: 4px;
+  word-wrap: break-word;
+  line-height: 1.3;
+}
+.badge-st-phone, .badge-st-guardian {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.badge-qr-wrap {
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.badge-qr-wrap svg {
+  width: 100%;
+  height: 100%;
+}
+.badge-footer {
+  border-top: 1px dashed #e2e8f0;
+  padding-top: 4px;
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9px;
+  color: #64748b;
+  font-weight: 700;
+}
+@media print {
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { display: block !important; }
+  .badge-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8mm !important;
+  }
+  .badge-card {
+    min-height: 58mm !important;
+    height: 58mm !important;
+    max-height: 60mm !important;
+    border: 1px dashed #64748b !important;
+    box-shadow: none !important;
+    page-break-inside: avoid !important;
+  }
+}
+
+/* شاشة التحضير السريع بالكاميرا والباركود */
+.fast-scan-box {
+  text-align: right;
+  direction: rtl;
+}
+.fast-scan-video-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto 12px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f172a;
+  aspect-ratio: 4 / 3;
+  border: 2px solid var(--border);
+}
+.fast-scan-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.fast-scan-laser {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #22c55e, transparent);
+  box-shadow: 0 0 10px #22c55e;
+  animation: laserScan 2s infinite ease-in-out;
+}
+@keyframes laserScan {
+  0% { top: 8%; opacity: 0.3; }
+  50% { top: 92%; opacity: 1; }
+  100% { top: 8%; opacity: 0.3; }
+}
+.fast-scan-input {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  border: 2px solid var(--primary);
+  border-radius: 10px;
+  box-sizing: border-box;
+  background: #f8fafc;
+  outline: none;
+  font-family: inherit;
+  transition: .15s;
+}
+.fast-scan-input:focus {
+  background: #fff;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(46,58,135,0.15);
+}
+.fast-scan-result-card {
+  background: #f0fdf4;
+  border: 1.5px solid #86efac;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  animation: flashSuccess 0.3s ease;
+}
+.fast-scan-result-card.already {
+  background: #fffbeb;
+  border-color: #fde047;
+}
+@keyframes flashSuccess {
+  0% { transform: scale(0.97); opacity: 0.6; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.fast-scan-history {
+  margin-top: 12px;
+  max-height: 160px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+  background: #fff;
+}
+.fast-scan-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 12px;
+  font-weight: 700;
+}
+.fast-scan-item:last-child {
+  border-bottom: none;
+}
+
+/* المزامنة اللحظية على نفس الشبكة P2P */
+.p2p-sync-box {
+  text-align: right;
+  direction: rtl;
+}
+.p2p-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+.p2p-status-pill.connected {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #86efac;
+}
+.p2p-qr-container {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 12px 0;
+}
+.p2p-qr-container svg {
+  width: 220px;
+  height: 220px;
+  display: block;
+}
+
+/* مؤشر مساحة التخزين IndexedDB */
+.storage-gauge-wrap {
+  margin: 10px 0;
+}
+.storage-gauge-bar {
+  height: 10px;
+  background: #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.storage-gauge-fill {
+  height: 100%;
+  background: var(--primary);
+  width: 0%;
+  transition: width 0.3s ease;
+  border-radius: 6px;
+}

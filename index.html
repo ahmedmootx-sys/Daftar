@@ -117,6 +117,10 @@
           <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
           عضو جديد
         </button>
+        <button id="fastScanAttendanceBtn" class="btn btn-outline" title="التحضير السريع بالباركود أو الكاميرا">
+          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+          التحضير السريع
+        </button>
         <button id="bulkSelectBtn" class="btn btn-outline" title="تحديد متعدد لنقل أو تكرار الطلاب">
           <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
           تحديد متعدد
@@ -136,6 +140,10 @@
             <svg class="app-icon" width="12" height="12" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
           <div class="dropdown-menu" id="reportsMenu" hidden>
+            <button id="printBadgesBtn" class="dropdown-item" title="طباعة بطاقات وكارنيهات الطلاب مع كود QR">
+              <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+              كارنيهات وبطاقات الطلاب (QR)
+            </button>
             <button id="lessonReportBtn" class="dropdown-item">
               <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
               تقرير الشهر
@@ -208,6 +216,10 @@
             <button id="smartDropoutHideBtn" class="dropdown-item">
               <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
               حجب المنقطعين ذكياً
+            </button>
+            <button id="p2pSyncBtn" class="dropdown-item" title="مزامنة لحظية مباشرة بين هاتفين على نفس الواي فاي بدون إنترنت">
+              <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+              المزامنة اللحظية (Wi-Fi P2P)
             </button>
             <button id="mergeAttendanceMenuBtn" class="dropdown-item">
               <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
@@ -341,155 +353,234 @@
   <section id="tab-settings" class="tab-panel">
     <div class="panel-head">
       <h2>الإعدادات</h2>
-      <p class="muted">حرّية كاملة في تعديل كل النصوص والعناوين والحالات.</p>
+      <p class="muted">حرّية كاملة في تخصيص التطبيق، الحالات، الملفات والمزامنة.</p>
     </div>
 
-    <div class="card">
-      <h3>إدارة الأعمدة والحقول</h3>
-      <p class="muted">تخصيص أسماء الأعمدة الأساسية وإضافة أعمدة مخصصة إضافية بجانب اسم الطالب مع إمكانية إعادة ترتيبها.</p>
-      <div class="grid2" style="margin-bottom:12px">
-        <label>عمود الطالب
-          <input id="set_studentLabel" type="text">
-        </label>
-        <label>عمود الملاحظات
-          <input id="set_notesLabel" type="text">
-        </label>
-      </div>
-      <div style="font-weight:700;font-size:14px;margin-bottom:6px">أعمدة مخصصة إضافية</div>
-      <div id="customFieldsList" class="status-edit-list"></div>
-      <button id="addFieldBtn" class="btn btn-outline" style="margin-top:8px">
-        <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        عمود جديد
+    <!-- شريط تبويبات الإعدادات المنظمة -->
+    <div class="settings-subtabs" style="display:flex;gap:6px;margin-bottom:16px;overflow-x:auto;padding-bottom:6px">
+      <button type="button" class="subtab-btn active" data-settings-subtab="general">
+        <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        العامة والمسميات
+      </button>
+      <button type="button" class="subtab-btn" data-settings-subtab="statuses">
+        <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+        الحالات والمؤشرات
+      </button>
+      <button type="button" class="subtab-btn" data-settings-subtab="whatsapp">
+        <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+        الواتساب والمراسلة
+      </button>
+      <button type="button" class="subtab-btn" data-settings-subtab="backup">
+        <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+        النسخ والملفات
+      </button>
+      <button type="button" class="subtab-btn" data-settings-subtab="sync">
+        <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+        المزامنة والسحاب
+      </button>
+      <button type="button" class="subtab-btn" data-settings-subtab="storage">
+        <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line x1="10" y1="16" x2="10.01" y2="16"></line></svg>
+        الأداء والتخزين
       </button>
     </div>
 
-    <div class="card">
-      <h3>الحالات</h3>
-      <p class="muted">أضف حالات جديدة، أو عدّل الاسم واللون، أو احذف.</p>
-      <div id="statusList" class="status-edit-list"></div>
-      <button id="addStatusBtn" class="btn btn-outline">
-        <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-        حالة جديدة
-      </button>
+    <!-- 1. تبويب العامة والمسميات -->
+    <div id="pane_settings_general" class="settings-pane active">
+      <div class="card">
+        <h3>العناوين والمسميات الرئيسية</h3>
+        <p class="muted">تخصيص اسم التطبيق أو المركز التعليمي، وصيغة عنوان الشهر في التقارير.</p>
+        <div class="grid2" style="margin-bottom:12px">
+          <label>اسم التطبيق / المركز
+            <input id="set_appTitle" type="text" placeholder="جدول حضور وغياب">
+          </label>
+          <label>قالب مسمى الشهر
+            <input id="set_monthTitle" type="text" placeholder="حضور شهر {month}">
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>إدارة الأعمدة والحقول</h3>
+        <p class="muted">تخصيص أسماء الأعمدة الأساسية وإضافة أعمدة مخصصة إضافية بجانب اسم الطالب مع إمكانية إعادة ترتيبها.</p>
+        <div class="grid2" style="margin-bottom:12px">
+          <label>عمود الطالب
+            <input id="set_studentLabel" type="text">
+          </label>
+          <label>عمود الملاحظات
+            <input id="set_notesLabel" type="text">
+          </label>
+        </div>
+        <div style="font-weight:700;font-size:14px;margin-bottom:6px">أعمدة مخصصة إضافية</div>
+        <div id="customFieldsList" class="status-edit-list"></div>
+        <button id="addFieldBtn" class="btn btn-outline" style="margin-top:8px">
+          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          عمود جديد
+        </button>
+      </div>
+
+      <div class="card">
+        <h3>مفاتيح التحكم والتفضيلات</h3>
+        <p class="muted">التحكم في الإشعارات والتنبيهات وخاصية الحفظ التلقائي عبر مفاتيح تشغيل وإيقاف فورية.</p>
+
+        <div class="switch-row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0">
+          <div>
+            <div class="switch-label">الإشعارات والتذكيرات بمواعيد المجموعات</div>
+            <div id="notifStatus" class="muted" style="font-size:12px;margin-top:2px"></div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="set_enableNotif">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="switch-row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0">
+          <div>
+            <div class="switch-label">الحفظ التلقائي المباشر في ملف</div>
+            <div id="autosaveStatus" class="muted" style="font-size:12px;margin-top:2px"></div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="set_enableAutoSave">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="switch-row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0">
+          <div>
+            <div class="switch-label">تنبيه الأيام التي لم تأتِ بعد</div>
+            <div class="muted" style="font-size:12px;margin-top:2px">تنبيه خفيف عند تسجيل حضور في يوم لم يأتِ بعد دون منع التسجيل.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="set_warnFuture">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="switch-row" style="justify-content:space-between;padding:10px 0">
+          <div>
+            <div class="switch-label">وضع الأداء القياسي (لتخفيف التعليق على الهواتف الضعيفة)</div>
+            <div class="muted" style="font-size:12px;margin-top:2px">تعطيل الرسوم المتحركة والظلال لتسريع التجاوب فورياً على الهواتف محدودة الأداء.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="set_liteMode">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+      </div>
     </div>
 
-    <div class="card">
-      <h3>مؤشرات خطر الغياب</h3>
-      <p class="muted">مؤشرات تظهر بجانب اسم الطالب حسب نسبة حضوره. عدّل الاسم واللون والحد الأدنى لنسبة الحضور.</p>
-      <div id="indicatorList" class="status-edit-list"></div>
+    <!-- 2. تبويب الحالات والمؤشرات -->
+    <div id="pane_settings_statuses" class="settings-pane">
+      <div class="card">
+        <h3>الحالات</h3>
+        <p class="muted">أضف حالات جديدة، أو عدّل الاسم واللون، أو احذف.</p>
+        <div id="statusList" class="status-edit-list"></div>
+        <button id="addStatusBtn" class="btn btn-outline">
+          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          حالة جديدة
+        </button>
+      </div>
+
+      <div class="card">
+        <h3>مؤشرات خطر الغياب</h3>
+        <p class="muted">مؤشرات تظهر بجانب اسم الطالب حسب نسبة حضوره. عدّل الاسم واللون والحد الأدنى لنسبة الحضور.</p>
+        <div id="indicatorList" class="status-edit-list"></div>
+      </div>
     </div>
 
-    <div class="card">
-      <h3>مفاتيح التحكم والتفضيلات</h3>
-      <p class="muted">التحكم في الإشعارات والتنبيهات وخاصية الحفظ التلقائي عبر مفاتيح تشغيل وإيقاف فورية.</p>
-
-      <div class="switch-row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0">
-        <div>
-          <div class="switch-label">الإشعارات والتذكيرات بمواعيد المجموعات</div>
-          <div id="notifStatus" class="muted" style="font-size:12px;margin-top:2px"></div>
+    <!-- 3. تبويب الواتساب والمراسلة -->
+    <div id="pane_settings_whatsapp" class="settings-pane">
+      <div class="card">
+        <h3>الرسالة الأسبوعية والمراسلة</h3>
+        <div class="grid2">
+          <label>رقم الواتساب (بالصيغة الدولية)
+            <input id="set_whatsappNumber" type="text" dir="ltr">
+          </label>
+          <label>نوع الواتساب
+            <select id="set_whatsappType">
+              <option value="normal">واتساب عادي</option>
+              <option value="business">واتساب أعمال</option>
+            </select>
+          </label>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="set_enableNotif">
-          <span class="switch-slider"></span>
-        </label>
-      </div>
-
-      <div class="switch-row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0">
-        <div>
-          <div class="switch-label">الحفظ التلقائي المباشر في ملف</div>
-          <div id="autosaveStatus" class="muted" style="font-size:12px;margin-top:2px"></div>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="set_enableAutoSave">
-          <span class="switch-slider"></span>
-        </label>
-      </div>
-
-      <div class="switch-row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0">
-        <div>
-          <div class="switch-label">تنبيه الأيام التي لم تأتِ بعد</div>
-          <div class="muted" style="font-size:12px;margin-top:2px">تنبيه خفيف عند تسجيل حضور في يوم لم يأتِ بعد دون منع التسجيل.</div>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="set_warnFuture">
-          <span class="switch-slider"></span>
-        </label>
-      </div>
-
-      <div class="switch-row" style="justify-content:space-between;padding:10px 0">
-        <div>
-          <div class="switch-label">وضع الأداء القياسي (لتخفيف التعليق والبطء على الهواتف الضعيفة)</div>
-          <div class="muted" style="font-size:12px;margin-top:2px">تعطيل الرسوم المتحركة والظلال والشفافيات لتسريع التجاوب والتمرير فورياً على الهواتف محدودة الأداء.</div>
-        </div>
-        <label class="switch">
-          <input type="checkbox" id="set_liteMode">
-          <span class="switch-slider"></span>
+        <label style="margin-top:10px">نص الرسالة (استخدم {time} لوقت الحصة)
+          <textarea id="set_messageTemplate" rows="5" dir="rtl"></textarea>
         </label>
       </div>
     </div>
 
-    <div class="card">
-      <h3>الرسالة الأسبوعية</h3>
-      <div class="grid2">
-        <label>رقم الواتساب (بالصيغة الدولية)
-          <input id="set_whatsappNumber" type="text" dir="ltr">
-        </label>
-        <label>نوع الواتساب
-          <select id="set_whatsappType">
-            <option value="normal">واتساب عادي</option>
-            <option value="business">واتساب أعمال</option>
-          </select>
-        </label>
+    <!-- 4. تبويب النسخ والملفات المنظم -->
+    <div id="pane_settings_backup" class="settings-pane">
+      <!-- كارت 1: الملف المباشر -->
+      <div class="settings-group-card">
+        <h4>
+          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+          الملف المباشر (الحفظ الحي في جهازك)
+        </h4>
+        <p>ربط التطبيق بملف محلي على جهازك ليتم تحديثه تلقائياً مع كل حركة دون الحاجة لتنزيل ملفات جديدة.</p>
+        <div class="row-actions">
+          <button id="updateExistingFileBtn" class="btn btn-primary" title="تحديث ملف حفظ رئيسي سابق">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path><path d="M3 22v-6h6"></path><path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path></svg>
+            تحديث ملف سابق
+          </button>
+          <button id="saveFileBtn" class="btn">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+            حفظ إلى ملف جديد
+          </button>
+          <button id="openFileBtn" class="btn">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+            فتح ملف بيانات
+          </button>
+        </div>
       </div>
-      <label>نص الرسالة (استخدم {time} لوقت الحصة)
-        <textarea id="set_messageTemplate" rows="5" dir="rtl"></textarea>
-      </label>
-    </div>
 
-    <div class="card">
-      <h3>ملف البيانات والنسخ الاحتياطي</h3>
-      <p class="muted">تُحفظ البيانات تلقائياً في المتصفح. ولضمان عدم ضياعها: احفظ ملف بيانات، أو صدّر نسخة (عادية أو مشفّرة بكلمة مرور).</p>
-      <div class="row-actions">
-        <button id="updateExistingFileBtn" class="btn btn-primary" title="تحديث ملف حفظ رئيسي سابق ودمج التعديلات عليه بدلاً من حفظ ملفات جديدة مكررة">
-          <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24"><path d="M21 2v6h-6"></path><path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path><path d="M3 22v-6h6"></path><path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path></svg>
-          تحديث ملف سابق
-        </button>
-        <button id="openFileBtn" class="btn">
-          <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-          فتح ملف بيانات
-        </button>
-        <button id="saveFileBtn" class="btn">
-          <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-          حفظ إلى ملف
-        </button>
-        <button id="exportBackupBtn" class="btn btn-outline">
-          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-          تصدير نسخة
-        </button>
-        <button id="importBackupBtn" class="btn btn-outline">
-          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-          استيراد نسخة
-        </button>
-        <button id="encryptExportBtn" class="btn btn-outline">
+      <!-- كارت 2: النسخ الاحتياطي الكامل -->
+      <div class="settings-group-card">
+        <h4>
+          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg>
+          النسخ الاحتياطي الشامل
+        </h4>
+        <p>تصدير أو استرجاع نسخة احتياطية كاملة لكافة الدروس والطلاب والأرشيفات.</p>
+        <div class="row-actions">
+          <button id="exportBackupBtn" class="btn btn-outline">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            تصدير نسخة احتياطية
+          </button>
+          <button id="importBackupBtn" class="btn btn-outline">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            استيراد نسخة احتياطية
+          </button>
+        </div>
+      </div>
+
+      <!-- كارت 3: التشفير والدمج والاستيراد الجزئي -->
+      <div class="settings-group-card">
+        <h4>
           <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-          تصدير مشفّر
-        </button>
-        <button id="encryptImportBtn" class="btn btn-outline">
-          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>
-          فتح ملف مشفّر
-        </button>
-        <button id="importLessonBtn" class="btn btn-outline">
-          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-          استيراد درس (دمج)
-        </button>
-        <button id="importArchiveBtn" class="btn btn-outline">
-          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-          استيراد شهر (دمج)
-        </button>
-        <button id="mergeAttendanceGlobalBtn" class="btn btn-outline">
-          <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-          دمج حضور من جهاز آخر
-        </button>
+          التشفير والدمج الجزئي
+        </h4>
+        <p>حماية النسخ بكلمة مرور مشفرة أو دمج درس أو شهر محدد مع البيانات الموجودة حالياً دون الكتابة فوقها.</p>
+        <div class="row-actions">
+          <button id="encryptExportBtn" class="btn btn-outline">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            تصدير مشفّر
+          </button>
+          <button id="encryptImportBtn" class="btn btn-outline">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>
+            فتح ملف مشفّر
+          </button>
+          <button id="importLessonBtn" class="btn btn-outline">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            استيراد درس (دمج)
+          </button>
+          <button id="importArchiveBtn" class="btn btn-outline">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+            استيراد شهر (دمج)
+          </button>
+          <button id="mergeAttendanceGlobalBtn" class="btn btn-outline">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            دمج حضور من جهاز آخر
+          </button>
+        </div>
         <input id="updateFileFallbackInput" type="file" accept="application/json,.json" hidden>
         <input id="importFile" type="file" accept="application/json,.json" hidden>
         <input id="encryptImportFile" type="file" accept="application/json,.json,.enc" hidden>
@@ -498,47 +589,96 @@
       </div>
     </div>
 
-    <div class="card">
-      <h3>النسخ الاحتياطي السحابي (Google Drive / Telegram)</h3>
-      <p class="muted">احفظ بياناتك في السحاب للرجوع إليها في أي وقت ومن أي جهاز وحمايتها من الضياع.</p>
-      <div class="row-actions" style="margin-bottom:12px">
-        <button id="cloudShareBtn" class="btn btn-primary">
-          <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
-          مشاركة سريعة (Google Drive / تطبيقات)
-        </button>
-      </div>
-      <div style="border-top:1px dashed var(--border);padding-top:12px;margin-top:8px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
-          <div>
-            <div style="font-size:13px;font-weight:800;color:var(--primary)">إدارة بوتات ومحادثات تيليجرام (Telegram Bots)</div>
-            <p class="muted" style="font-size:12px;margin:2px 0 0">احفظ عدة بوتات ومحادثات بالأسماء للتبديل السريع بينها عند إرسال النسخ الاحتياطية.</p>
-          </div>
-          <button id="addTgBotBtn" class="btn btn-primary btn-sm">
-            <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            إضافة بوت جديد
+    <!-- 5. تبويب المزامنة والسحاب -->
+    <div id="pane_settings_sync" class="settings-pane">
+      <div class="card">
+        <h3>المزامنة اللحظية على الشبكة المحلية (Wi-Fi P2P)</h3>
+        <p class="muted">ربط جهازين (مثل هاتف الأستاذ وهاتف المساعد) على نفس شبكة الواي فاي لمزامنة الحضور فورياً وبأعلى سرعة بدون الحاجة للإنترنت.</p>
+        <div class="row-actions">
+          <button id="btn_open_p2p_sync_settings" class="btn btn-primary">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+            فتح نافذة المزامنة اللحظية (Wi-Fi P2P)
           </button>
         </div>
-        <div id="tgBotsList" class="tg-bots-list"></div>
-        <input id="set_tgBotToken" type="hidden">
-        <input id="set_tgChatId" type="hidden">
-        <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
-          <button id="tgBackupBtn" class="btn btn-outline btn-sm">
-            <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
-            إرسال نسخة إلى تيليجرام الآن
+      </div>
+
+      <div class="card">
+        <h3>النسخ الاحتياطي السحابي (Google Drive / Telegram)</h3>
+        <p class="muted">احفظ بياناتك في السحاب للرجوع إليها في أي وقت ومن أي جهاز وحمايتها من الضياع.</p>
+        <div class="row-actions" style="margin-bottom:12px">
+          <button id="cloudShareBtn" class="btn btn-primary">
+            <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+            مشاركة سريعة (Google Drive / تطبيقات)
           </button>
-          <span id="tgStatus" class="muted" style="font-size:12px;font-weight:700"></span>
+        </div>
+        <div style="border-top:1px dashed var(--border);padding-top:12px;margin-top:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+            <div>
+              <div style="font-size:13px;font-weight:800;color:var(--primary)">إدارة بوتات ومحادثات تيليجرام (Telegram Bots)</div>
+              <p class="muted" style="font-size:12px;margin:2px 0 0">احفظ عدة بوتات ومحادثات بالأسماء للتبديل السريع بينها عند إرسال النسخ الاحتياطية.</p>
+            </div>
+            <button id="addTgBotBtn" class="btn btn-primary btn-sm">
+              <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              إضافة بوت جديد
+            </button>
+          </div>
+          <div id="tgBotsList" class="tg-bots-list"></div>
+          <input id="set_tgBotToken" type="hidden">
+          <input id="set_tgChatId" type="hidden">
+          <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
+            <button id="tgBackupBtn" class="btn btn-outline btn-sm">
+              <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+              إرسال نسخة إلى تيليجرام الآن
+            </button>
+            <span id="tgStatus" class="muted" style="font-size:12px;font-weight:700"></span>
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="card danger-card">
-      <h3 style="color:#b91c1c">إعادة الضبط والبدء من جديد (Reset)</h3>
-      <p class="muted">إذا نسيت كلمة سر قسم الدخل، أو أردت تصفير درس معين وتفريغ طلابه، أو البدء من الصفر تماماً، يمكنك عمل إعادة ضبط مخصصة ومحددة مع رسائل تأكيد لحماية بياناتك.</p>
-      <div class="row-actions">
-        <button id="openResetBtn" class="btn btn-danger">
-          <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-          خيارات إعادة الضبط والريست...
-        </button>
+    <!-- 6. تبويب الأداء والتخزين الذكي ومحرك IndexedDB -->
+    <div id="pane_settings_storage" class="settings-pane">
+      <div class="card">
+        <h3>محرك الأداء والتخزين الذكي (IndexedDB & Photos)</h3>
+        <p class="muted">نظام ذكي يعزل صور الطلاب والأصول الضخمة داخل IndexedDB المقاومة للمسح، لحماية المتصفح من امتلاء سعة LocalStorage (5MB) ومنع بطء التطبيق نهائياً.</p>
+        
+        <div class="storage-gauge-wrap">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--text)">
+            <span>المساحة التخزينية المستهلكة:</span>
+            <span id="storageUsageText">جاري الحساب...</span>
+          </div>
+          <div class="storage-gauge-bar">
+            <div id="storageUsageBar" class="storage-gauge-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;font-size:12px;font-weight:700;line-height:1.6">
+          <div style="display:flex;align-items:center;gap:6px;color:#15803d;margin-bottom:4px">
+            <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            درع الحفظ التلقائي وقاعدة البيانات المقاومة للمسح: <b>نشط ومحمي</b>
+          </div>
+          <div style="color:var(--muted);font-size:11.5px">
+            تُخزن كافة صور الطلاب والأرشيفات بنظام الأمان الثلاثي (ذاكرة حية + IndexedDB + ملف الحفظ التلقائي) دون التأثير على ذاكرة المتصفح السريعة.
+          </div>
+        </div>
+
+        <div class="row-actions" style="margin-top:12px">
+          <button id="btn_optimize_storage" class="btn btn-outline" style="font-weight:800">
+            <svg class="app-icon" width="15" height="15" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            فحص وتحسين مساحة التخزين
+          </button>
+        </div>
+      </div>
+
+      <div class="card danger-card">
+        <h3 style="color:#b91c1c">إعادة الضبط والبدء من جديد (Reset)</h3>
+        <p class="muted">إذا نسيت كلمة سر قسم الدخل، أو أردت تصفير درس معين وتفريغ طلابه، أو البدء من الصفر تماماً، يمكنك عمل إعادة ضبط مخصصة ومحددة مع رسائل تأكيد لحماية بياناتك.</p>
+        <div class="row-actions">
+          <button id="openResetBtn" class="btn btn-danger">
+            <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            خيارات إعادة الضبط والريست...
+          </button>
+        </div>
       </div>
     </div>
   </section>
