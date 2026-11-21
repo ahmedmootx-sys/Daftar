@@ -245,12 +245,14 @@
           </button>
         </div>
         <select id="groupFilter" class="group-filter" title="تصفية حسب المجموعة"></select>
-        <select id="lessonAttFilter" class="group-filter" title="تصفية حسب حالة الحضور">
-          <option value="all">كل الطلاب</option>
-          <option value="attended">الحاضرون فقط</option>
-          <option value="attended_month">الحاضرون بالشهر</option>
-          <option value="absent">الغائبون فقط</option>
-        </select>
+        <button type="button" id="lessonAttFilterBtn" class="btn btn-outline group-filter" style="display:inline-flex;align-items:center;justify-content:space-between;gap:6px;font-weight:700;padding:6px 12px;min-width:145px" title="تصفية عرض الطلاب">
+          <span style="display:inline-flex;align-items:center;gap:6px">
+            <svg class="app-icon" width="14" height="14" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            <span id="lessonAttFilterBtnText">كل الطلاب</span>
+          </span>
+          <svg class="app-icon" width="12" height="12" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <select id="lessonAttFilter" style="display:none"></select>
         <button type="button" id="toggleAttendedOnlyBtn" class="btn btn-outline btn-sm att-toggle-btn" title="عرض الحاضرين فقط">
           <svg class="app-icon" width="13" height="13" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
           عرض الحاضرين فقط
@@ -343,7 +345,7 @@
         <svg class="app-icon" width="16" height="16" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
         استيراد شهر للأرشيف
       </button>
-      <input type="file" id="importSingleMonthInput" accept=".daftar-month,.json" style="display:none">
+      <input type="file" id="importSingleMonthInput" accept=".daftar-month,.json,text/plain,application/json,application/octet-stream,*/*" style="display:none">
     </div>
     <div id="archiveList" class="archive-list"></div>
     <div id="archiveDetail" style="display:none"></div>
@@ -581,11 +583,11 @@
             دمج حضور من جهاز آخر
           </button>
         </div>
-        <input id="updateFileFallbackInput" type="file" accept="application/json,.json" hidden>
-        <input id="importFile" type="file" accept="application/json,.json" hidden>
-        <input id="encryptImportFile" type="file" accept="application/json,.json,.enc" hidden>
-        <input id="importLessonFile" type="file" accept="application/json,.json,.daftar-att,.daftar-month" hidden>
-        <input id="importArchiveFile" type="file" accept="application/json,.json,.daftar-month" hidden>
+        <input id="updateFileFallbackInput" type="file" accept=".json,text/plain,application/json,application/octet-stream,*/*" hidden>
+        <input id="importFile" type="file" accept=".json,text/plain,application/json,application/octet-stream,*/*" hidden>
+        <input id="encryptImportFile" type="file" accept=".json,.enc,text/plain,application/json,application/octet-stream,*/*" hidden>
+        <input id="importLessonFile" type="file" accept=".json,.daftar-att,.daftar-month,text/plain,application/json,application/octet-stream,*/*" hidden>
+        <input id="importArchiveFile" type="file" accept=".json,.daftar-month,text/plain,application/json,application/octet-stream,*/*" hidden>
       </div>
     </div>
 

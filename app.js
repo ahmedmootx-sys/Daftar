@@ -335,8 +335,14 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v46';
+const APP_VERSION = 'v47';
 const CHANGELOG = {
+  v47: [
+    'تسريع مسح الـ QR والمزامنة اللحظية (Wi-Fi P2P): دمج ماسح الكاميرا مباشرة داخل نافذة المزامنة دون إغلاقها، مع تفعيل التسريع العتادي الفائق (BarcodeDetector) وتقليل أبعاد المعالجة لمنع أي بطء أو تجميد في الهاتف والتقاط الكود لحظياً فور توجيه الكاميرا',
+    'نافذة سفلية عصرية (Bottom Sheet) لتصفية الطلاب: استبدال القائمة المنسدلة التقليدية بنافذة سفلية أنيقة وسلسة على الهاتف تحتوي على بطاقات وشارات لمسية واضحة (كل الطلاب، الحاضرون فقط، الحاضرون بالشهر، الغائبون، وتصفية الحصص) بأيقونات سادة موحدة',
+    'إصلاح ودعم ظهور ملفات النسخ والحفظ الحي على أندرويد: توسيع صيغ الملفات المقبولة (MIME Types) في كافة أزرار التحديث والاستيراد لتظهر فورياً في مدير ملفات وتنزيلات الهاتف بدون إخفاء أو تعتيم',
+    'محرك فحص الباركود فائق السرعة للتحضير: تسريع مسح كود بطاقات الطلاب في التحضير السريع عبر التسريع العتادي المباشر لكاميرا الهاتف'
+  ],
   v46: [
     'التحضير السريع بالباركود وكاميرا الهاتف: تسجيل حضور الطلاب فورياً بمجرد توجيه كاميرا الهاتف لكود الطالب أو مسحه بقارئ الباركود (USB / Bluetooth) أو إدخال الكود، مع تأكيد صوتي نغمي فوري وبطاقة إشعار سريعة وتحديث لحظي للجدول وسجل الجلسة أوفلاين 100%',
     'طباعة كارنيهات وبطاقات الطلاب مع كود QR: توليد وطباعة بطاقات هوية وكارنيهات ذكية أنيقة للطلاب (8 بطاقات في صفحة A4 - حجم كارنيه استاندارد) متضمنة صورة الطالب واسمه ومجموعته وهاتفه وكود الاستجابة السريعة Vector المخصص له',
@@ -4185,6 +4191,31 @@ function renderLessonAttFilter(L, visibleCount){
     }
     sel.innerHTML = opts;
   }
+  const filterBtn = $('#lessonAttFilterBtn');
+  const filterBtnText = $('#lessonAttFilterBtnText');
+  if(filterBtn && L){
+    filterBtn.onclick = () => openAttFilterBottomSheet(L);
+    if(filterBtnText){
+      if(lessonAttFilterQuery === 'all'){
+        filterBtnText.textContent = 'كل الطلاب (' + (L.students||[]).length + ')';
+      } else if(lessonAttFilterQuery === 'attended'){
+        filterBtnText.textContent = 'الحاضرون فقط';
+      } else if(lessonAttFilterQuery === 'attended_month'){
+        filterBtnText.textContent = 'الحاضرون بالشهر';
+      } else if(lessonAttFilterQuery === 'absent'){
+        filterBtnText.textContent = 'الغائبون فقط';
+      } else if(lessonAttFilterQuery && lessonAttFilterQuery.startsWith('session_')){
+        const sid = lessonAttFilterQuery.replace('session_', '');
+        const s = (L.sessions || []).find(x => x.id === sid);
+        filterBtnText.textContent = s ? ('حاضرو: ' + s.label) : 'حصة محددة';
+      }
+    }
+    if(lessonAttFilterQuery !== 'all'){
+      filterBtn.classList.add('active');
+    } else {
+      filterBtn.classList.remove('active');
+    }
+  }
   const attToggleBtn = $('#toggleAttendedOnlyBtn');
   if(attToggleBtn){
     const isAttActive = (lessonAttFilterQuery !== 'all');
@@ -8012,8 +8043,13 @@ async function updateExistingSaveFile(){
       const [handle] = await window.showOpenFilePicker({
         types: [{
           description: 'ملف بيانات تطبيق دفتر (JSON)',
-          accept: { 'application/json': ['.json'] }
+          accept: {
+            'application/json': ['.json'],
+            'text/plain': ['.json', '.txt'],
+            'application/octet-stream': ['.json']
+          }
         }],
+        excludeAcceptAllOption: false,
         multiple: false
       });
       if(!handle) return;
@@ -8213,7 +8249,16 @@ async function openFromFile(){
   if('showOpenFilePicker' in window){
     try{
       const [handle] = await window.showOpenFilePicker({
-        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+        types: [{
+          description: 'ملف بيانات تطبيق دفتر (JSON)',
+          accept: {
+            'application/json': ['.json'],
+            'text/plain': ['.json', '.txt'],
+            'application/octet-stream': ['.json']
+          }
+        }],
+        excludeAcceptAllOption: false,
+        multiple: false
       });
       const file = await handle.getFile();
       const text = await file.text();
@@ -8269,7 +8314,10 @@ function exportArchiveMonth(a){
 function importBackup(file){
   const reader = new FileReader();
   reader.onload = () => {
-    try{ applyLoadedData(JSON.parse(reader.result)); }
+    try{
+      const text = (reader.result || '').replace(/^\uFEFF/, '').trim();
+      applyLoadedData(JSON.parse(text));
+    }
     catch(e){ alert('تعذّر قراءة الملف. تأكد أنه ملف JSON صحيح.'); }
   };
   reader.readAsText(file);
@@ -12268,20 +12316,22 @@ function openFastAttendanceScanModal(lesson){
       });
   }
 
-  function scanCameraLoop(){
+  let isScanningFrame = false;
+  async function scanCameraLoop(){
     if(!cameraActive || !video || video.readyState !== video.HAVE_ENOUGH_DATA){
       fastScanAnimFrame = requestAnimationFrame(scanCameraLoop);
       return;
     }
-    const ctx = canvas.getContext('2d');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    if(typeof jsQR === 'function'){
-      const code = jsQR(imgData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
-      if(code && code.data){
-        handleScanPayload(code.data);
+    if(!isScanningFrame){
+      isScanningFrame = true;
+      try {
+        const payload = await scanFrameForQRCode(video, canvas);
+        if(payload){
+          handleScanPayload(payload);
+        }
+      } catch(e){}
+      finally {
+        isScanningFrame = false;
       }
     }
     fastScanAnimFrame = requestAnimationFrame(scanCameraLoop);
@@ -12485,6 +12535,104 @@ function applyRemoteAttendanceRecord(pkt){
   if(typeof updateSessionCounterUI === 'function') updateSessionCounterUI(L, pkt.sessionId);
 }
 
+
+let inlineP2PStream = null;
+let inlineP2PAnim = null;
+
+function stopInlineP2PScanner(containerEl){
+  if(inlineP2PAnim){
+    cancelAnimationFrame(inlineP2PAnim);
+    inlineP2PAnim = null;
+  }
+  if(inlineP2PStream){
+    inlineP2PStream.getTracks().forEach(t => t.stop());
+    inlineP2PStream = null;
+  }
+  if(containerEl){
+    containerEl.innerHTML = '';
+    containerEl.style.display = 'none';
+  }
+}
+
+function startInlineP2PScanner(containerEl, onScanned){
+  if(!containerEl) return;
+  stopInlineP2PScanner(containerEl);
+  containerEl.style.display = 'block';
+
+  containerEl.innerHTML = '<div style="background:#0f172a;border-radius:12px;padding:8px;margin-bottom:10px;text-align:center">'
+    + '<div class="fast-scan-video-wrap" style="max-height:220px;aspect-ratio:16/9;margin:0 auto 8px;border-radius:8px;overflow:hidden;position:relative">'
+    +   '<video class="fast-scan-video" playsinline muted style="width:100%;height:100%;object-fit:cover"></video>'
+    +   '<canvas hidden></canvas>'
+    +   '<div class="fast-scan-laser"></div>'
+    + '</div>'
+    + '<div style="display:flex;gap:6px;align-items:center">'
+    +   '<input type="text" class="inp-inline-manual" placeholder="أو الصق الكود هنا مباشرة..." style="flex:1;padding:8px;font-size:11px;border:1px solid #334155;border-radius:6px;background:#1e293b;color:#f8fafc;direction:ltr">'
+    +   '<button type="button" class="btn btn-primary btn-sm btn-inline-apply" style="font-weight:700;padding:6px 12px;white-space:nowrap">' + appIcon('check', 12) + ' تطبيق</button>'
+    +   '<button type="button" class="btn btn-outline btn-sm btn-inline-close" style="font-weight:700;padding:6px 10px;color:#94a3b8;border-color:#475569">' + appIcon('x', 12) + '</button>'
+    + '</div>'
+    + '</div>';
+
+  const video = containerEl.querySelector('video');
+  const canvas = containerEl.querySelector('canvas');
+  const inpManual = containerEl.querySelector('.inp-inline-manual');
+  const btnApply = containerEl.querySelector('.btn-inline-apply');
+  const btnClose = containerEl.querySelector('.btn-inline-close');
+
+  const onTriggerSuccess = (codeText) => {
+    try { if(navigator.vibrate) navigator.vibrate(50); }catch(e){}
+    try { playFastScanAudio('success'); }catch(e){}
+    stopInlineP2PScanner(containerEl);
+    if(typeof onScanned === 'function') onScanned(codeText);
+  };
+
+  if(btnClose){
+    btnClose.onclick = () => stopInlineP2PScanner(containerEl);
+  }
+  if(btnApply && inpManual){
+    btnApply.onclick = () => {
+      const val = inpManual.value.trim();
+      if(!val){ alert('يرجى لصق الكود أولاً.'); return; }
+      onTriggerSuccess(val);
+    };
+  }
+
+  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+    navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: 'environment',
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      }
+    }).then(stream => {
+      inlineP2PStream = stream;
+      video.srcObject = stream;
+      video.play();
+
+      let scanning = false;
+      const scanLoop = async () => {
+        if(!inlineP2PStream) return;
+        if(video.readyState === video.HAVE_ENOUGH_DATA && !scanning){
+          scanning = true;
+          try {
+            const raw = await scanFrameForQRCode(video, canvas);
+            if(raw){
+              onTriggerSuccess(raw);
+              return;
+            }
+          }catch(e){}
+          finally {
+            scanning = false;
+          }
+        }
+        inlineP2PAnim = requestAnimationFrame(scanLoop);
+      };
+      inlineP2PAnim = requestAnimationFrame(scanLoop);
+    }).catch(err => {
+      alert('تعذر فتح الكاميرا: ' + err.message + '\nيمكنك لصق كود الربط يدوياً في الحقل المخصص.');
+    });
+  }
+}
+
 function openP2PLiveSyncModal(lesson){
   if(!lesson){
     alert('يرجى فتح درس أولاً للمزامنة.');
@@ -12509,12 +12657,14 @@ function openP2PLiveSyncModal(lesson){
     +   '<div style="text-align:center;margin-top:8px">'
     +     '<button type="button" class="btn btn-outline btn-sm" id="btn_host_scan_client">' + appIcon('camera', 12) + ' مسح كود الرد من هاتف المساعد</button>'
     +   '</div>'
+    +   '<div id="p2p_host_scanner_area" style="display:none;margin-top:10px"></div>'
     + '</div>'
     + '<div id="panel_p2p_client" style="display:none">'
     +   '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">اضغط على الزر أدناه لمسح كود الربط الظاهر على شاشة هاتف الأستاذ:</p>'
     +   '<div style="text-align:center;margin-bottom:12px">'
     +     '<button type="button" class="btn btn-primary" id="btn_client_scan_host">' + appIcon('camera', 14) + ' فتح الكاميرا لمسح كود المضيف</button>'
     +   '</div>'
+    +   '<div id="p2p_client_scanner_area" style="display:none;margin-bottom:12px"></div>'
     +   '<div id="p2p_client_answer_wrap" style="display:none">'
     +     '<div class="p2p-qr-container" id="p2p_client_qr_wrap"></div>'
     +     '<p style="font-size:11.5px;color:var(--muted);text-align:center">امسح هذا الكود بكاميرا هاتف الأستاذ لإتمام الاتصال.</p>'
@@ -12528,7 +12678,11 @@ function openP2PLiveSyncModal(lesson){
 
   openModal('المزامنة اللحظية (Wi-Fi P2P)', modalHTML);
 
-  $('#btn_close_p2p').onclick = closeModal;
+  $('#btn_close_p2p').onclick = () => {
+    stopInlineP2PScanner($('#p2p_host_scanner_area'));
+    stopInlineP2PScanner($('#p2p_client_scanner_area'));
+    closeModal();
+  };
 
   $('#btn_p2p_send_current_session').onclick = () => {
     const today = todayStr();
@@ -12570,7 +12724,8 @@ function openP2PLiveSyncModal(lesson){
   };
 
   $('#btn_client_scan_host').onclick = () => {
-    scanP2PCode('وجّه الكاميرا لكود المضيف الظاهر على شاشة هاتف الأستاذ:', (scannedSDP) => {
+    const area = $('#p2p_client_scanner_area');
+    startInlineP2PScanner(area, (scannedSDP) => {
       try {
         const offerObj = JSON.parse(atob(scannedSDP));
         p2pPeer = new RTCPeerConnection({ iceServers: [] });
@@ -12608,7 +12763,8 @@ function openP2PLiveSyncModal(lesson){
   };
 
   $('#btn_host_scan_client').onclick = () => {
-    scanP2PCode('وجّه الكاميرا لكود الرد الظاهر على شاشة هاتف المساعد:', (scannedSDP) => {
+    const area = $('#p2p_host_scanner_area');
+    startInlineP2PScanner(area, (scannedSDP) => {
       try {
         const answerObj = JSON.parse(atob(scannedSDP));
         if(p2pPeer){
@@ -13235,7 +13391,8 @@ function bindEvents(){
       if(!file) return;
       try {
         const text = await file.text();
-        const fileData = JSON.parse(text);
+        const cleaned = text.replace(/^\uFEFF/, '').trim();
+        const fileData = JSON.parse(cleaned);
         if(!fileData || typeof fileData !== 'object' || (!fileData.lessons && !fileData.students && !fileData.appTitle)){
           throw new Error('الملف المحدد ليس ملف بيانات صالح لتطبيق دفتر.');
         }
