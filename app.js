@@ -245,7 +245,7 @@ function downloadReportPrintableHTML(title, innerReportHTML){
     .r-table th, .r-table td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: center; }
     .r-table th { background: #f1f5f9; font-weight: 800; }
     .r-table .r-name { text-align: right; font-weight: 700; }
-    .r-table .ord-col { width: 30px; font-weight: 800; background: #fef08a; }
+    .r-table .ord-col { width: 36px; min-width: 32px; font-weight: 800; background: #fef08a; white-space: nowrap !important; font-variant-numeric: tabular-nums; text-align: center; }
     .r-section { font-size: 12px; font-weight: 800; margin: 10px 0 4px; color: #2E3A87; }
     .r-foot { font-size: 11px; text-align: center; color: #64748b; margin-top: 8px; }
     @media print { body { padding: 0; } }
@@ -329,8 +329,13 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v44';
+const APP_VERSION = 'v45';
 const CHANGELOG = {
+  v45: [
+    'إصلاح وترقية عرض ترقيم الطلاب للأرقام الكبيرة: ضبط وتوسيع عمود الترتيب (م) ليتسع بسلاسة للأرقام ذات الـ 3 والـ 4 خانات (من 100 حتى 9999 طالب) ومنع كسر أو التفاف الرقم رأسياً في التقارير الشاملة، الشهرية، وكشوف الحضور',
+    'دعم الترقيم الجدولي المتناسق (tabular-nums): محاذاة الأرقام ومنع تزاحم الحروف مع فئات ديناميكية تتكيف تلقائياً مع حجم الدفعة',
+    'إصلاح استمرار تسلسل ترقيم الطلاب في شاشة الاختبارات عبر الصفحات المتتالية، وتوسيع حقول إدخال الترتيب'
+  ],
   v44: [
     '✨ استبدال أيقونات الإيموجي بأيقونات سادة: تحويل وتوحيد كافة الأيقونات في القوائم المنسدلة، أزرار النوافذ، الإشعارات، والأشرطة لأيقونات SVG سادة وأنيقة متناسقة بالكامل مع هوية وتصميم التطبيق',
     '🎨 تحسين تجربة القوائم المنسدلة: إزالة الرموز التعبيرية الملونة من خيارات تصفية الحضور ومشاركة الحصص وجعل النصوص واضحة واحترافية',
@@ -2614,7 +2619,7 @@ function renderExamsTable(lesson, filteredStudents){
 
     b += '<tr data-sid="' + st.id + '"><td class="sticky-col student-cell">'
       +   '<div class="student-name">'
-      +     '<span class="student-num">' + (idx + 1) + '.</span> '
+      +     '<span class="student-num">' + (startIdx + idx + 1) + '.</span> '
       +     '<span class="st-name-click" data-act="view-student" data-id="' + st.id + '">' + esc(st.name) + '</span>'
       +     egBadge
       +   '</div>'
@@ -6684,9 +6689,16 @@ function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
   downloadBlob('\uFEFF' + lines.join('\r\n'), 'تقرير_شامل_' + safe + modeSuffix + '_' + new Date().toISOString().slice(0,10) + '.csv', 'text/csv;charset=utf-8');
 }
 
+function ordColClass(count){
+  if(count >= 1000) return 'ord-col digits-4';
+  if(count >= 100) return 'ord-col digits-3';
+  return 'ord-col';
+}
+
 function printComprehensiveReport(lesson, data, mode, groupByGroups){
   const compMode = mode || 'attendance';
   const { months, rows } = data;
+  const ordClass = ordColClass(rows.length);
   $('#printPageRule').textContent = '@page{size:A4 portrait;margin:8mm}';
   let html = '<div class="report compact" dir="rtl">';
   html += '<div class="r-title">' + esc(APP_NAME) + '</div>';
@@ -6694,7 +6706,7 @@ function printComprehensiveReport(lesson, data, mode, groupByGroups){
   const modeTitle = compMode === 'exams' ? 'درجات ومتوسط الاختبارات' : (compMode === 'combined' ? 'نسب الحضور ودرجات الاختبارات (مدمج)' : 'نسبة الحضور');
   html += '<div class="r-sub">تقرير شامل - ' + esc(lesson.name) + ' - ' + modeTitle + ' عبر ' + months.length + ' شهر' + (data.range && (data.range.from || data.range.to) ? ' (من ' + (data.range.from || 'البداية') + ' إلى ' + (data.range.to || 'الآن') + ')' : '') + '</div>';
   
-  html += '<table class="r-table"><thead><tr><th class="ord-col">م</th><th class="r-name">الطالب</th>';
+  html += '<table class="r-table"><thead><tr><th class="' + ordClass + '">م</th><th class="r-name">الطالب</th>';
   months.forEach(a => html += '<th>' + a.monthNumber + '/' + a.year + '</th>');
   
   const lastColTitle = compMode === 'attendance' ? 'النسبة الكلية' : (compMode === 'exams' ? 'متوسط الاختبارات' : 'الإجمالي');
@@ -6721,7 +6733,7 @@ function printComprehensiveReport(lesson, data, mode, groupByGroups){
 
     sec.list.forEach((r) => {
       globalOrderIdx++;
-      html += '<tr><td class="ord-col">' + globalOrderIdx + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-weight:400;font-size:7px;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      html += '<tr><td class="' + ordClass + '">' + globalOrderIdx + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-weight:400;font-size:7px;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
 
       if(compMode === 'attendance'){
         r.per.forEach(p => html += '<td>' + p.done + '/' + p.total + '<br><b>' + p.pct + '%</b></td>');
@@ -6759,23 +6771,24 @@ function printComprehensiveReport(lesson, data, mode, groupByGroups){
 function downloadComprehensivePrintableHTML(lesson, data, mode){
   const compMode = mode || 'attendance';
   const { months, rows } = data;
+  const ordClass = ordColClass(rows.length);
   let html = '<div class="report compact" dir="rtl">';
   html += '<div class="r-title">' + esc(APP_NAME) + '</div>';
   const modeTitle = compMode === 'exams' ? 'درجات ومتوسط الاختبارات' : (compMode === 'combined' ? 'نسب الحضور ودرجات الاختبارات (مدمج)' : 'نسبة الحضور');
   html += '<div class="r-sub">تقرير شامل - ' + esc(lesson.name) + ' - ' + modeTitle + ' عبر ' + months.length + ' شهر' + (data.range && (data.range.from || data.range.to) ? ' (من ' + (data.range.from || 'البداية') + ' إلى ' + (data.range.to || 'الآن') + ')' : '') + '</div>';
-  html += '<table class="r-table"><thead><tr><th class="ord-col">م</th><th class="r-name">الطالب</th>';
+  html += '<table class="r-table"><thead><tr><th class="' + ordClass + '">م</th><th class="r-name">الطالب</th>';
   months.forEach(a => html += '<th>' + a.monthNumber + '/' + a.year + '</th>');
   if(compMode === 'attendance'){
     html += '<th>النسبة الكلية</th></tr></thead><tbody>';
     rows.forEach((r, i) => {
-      html += '<tr><td class="ord-col">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
       r.per.forEach(p => html += '<td>' + p.done + '/' + p.total + '<br><b>' + p.pct + '%</b></td>');
       html += '<td><b>' + r.pct + '%</b></td></tr>';
     });
   } else if(compMode === 'exams'){
     html += '<th>متوسط الاختبارات</th></tr></thead><tbody>';
     rows.forEach((r, i) => {
-      html += '<tr><td class="ord-col">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
       r.per.forEach(p => {
         if(p.isHiddenFromExams) html += '<td><span style="font-size:7px;color:#dc2626">🚫 مستبعد</span></td>';
         else if(p.examAvgPct !== null) html += '<td><b>' + p.examAvgPct + '%</b><br><span style="font-size:7px;color:#64748b">(' + p.examCount + ' اخت)</span></td>';
@@ -6786,7 +6799,7 @@ function downloadComprehensivePrintableHTML(lesson, data, mode){
   } else {
     html += '<th>الإجمالي</th></tr></thead><tbody>';
     rows.forEach((r, i) => {
-      html += '<tr><td class="ord-col">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
       r.per.forEach(p => {
         const exStr = p.isHiddenFromExams ? '🚫' : (p.examAvgPct !== null ? p.examAvgPct + '%' : '-');
         html += '<td style="line-height:1.2">ح: ' + p.pct + '%<br>اخت: ' + exStr + '</td>';
@@ -7257,6 +7270,7 @@ function showBlankSheetOptions(){
 function printBlankSheet(lesson){
   const sd = state.settings;
   const students = lesson.students || [];
+  const ordClass = ordColClass(students.length);
   const sessions = lesson.sessions || [];
   const monthTitle = buildMonthTitle(lesson.monthNumber);
   const yearLabel = lesson.year || '';
@@ -7268,7 +7282,7 @@ function printBlankSheet(lesson){
 
   /* جدول الحضور الفارغ — عمودي، رفيع، 15 طالب في الصفحة */
   html += '<table class="r-table blank-sheet"><thead><tr>';
-  html += '<th class="ord-col">م</th>';
+  html += '<th class="' + ordClass + '">م</th>';
   html += '<th class="r-name">الاسم</th>';
   sessions.forEach(s => {
     const dayLabel = s.dateLabel || '';
@@ -7281,7 +7295,7 @@ function printBlankSheet(lesson){
 
   students.forEach((st, i) => {
     html += '<tr>';
-    html += '<td class="ord-col"><span class="ord-num">' + (i + 1) + '</span></td>';
+    html += '<td class="' + ordClass + '"><span class="ord-num">' + (i + 1) + '</span></td>';
     html += '<td class="r-name"><span class="st-name">' + esc(st.name) + '</span><br><span class="st-phone">' + esc(localPhone(st.phone || '')) + '</span></td>';
     sessions.forEach(() => {
       html += '<td class="blank-cell"></td>';
@@ -7307,6 +7321,7 @@ function printBlankSheet(lesson){
 function downloadBlankSheetPrintableHTML(lesson){
   const sd = state.settings;
   const students = lesson.students || [];
+  const ordClass = ordColClass(students.length);
   const sessions = lesson.sessions || [];
   const monthTitle = buildMonthTitle(lesson.monthNumber);
   const yearLabel = lesson.year || '';
@@ -7383,6 +7398,7 @@ function exportBlankSheetExcel(lesson){
 
 function buildReportHTML(students, sessions, records, rows, title, statuses, groupByGroups){
   const sd = state.settings;
+  const ordClass = ordColClass(students.length);
   const stList = statuses || state.settings.statuses;
   const curL = curLesson();
   const groups = (curL && curL.groups) ? curL.groups : [];
@@ -7429,7 +7445,7 @@ function buildReportHTML(students, sessions, records, rows, title, statuses, gro
   html += '</tbody></table>';
 
   html += '<div class="r-section">تحليل الحضور</div>';
-  html += '<table class="r-table"><thead><tr><th class="ord-col">م</th><th class="r-name">'+esc(sd.studentLabel)+'</th>';
+  html += '<table class="r-table"><thead><tr><th class="' + ordClass + '">م</th><th class="r-name">'+esc(sd.studentLabel)+'</th>';
   stList.forEach(s => html += '<th>'+esc(s.label)+'</th>');
   html += '<th>نسبة الحضور</th></tr></thead><tbody>';
   let globalAnalysisIdx = 0;
@@ -7442,7 +7458,7 @@ function buildReportHTML(students, sessions, records, rows, title, statuses, gro
       const r = rows.find(x => x.st && x.st.id === st.id);
       if(!r) return;
       globalAnalysisIdx++;
-      html += '<tr><td class="ord-col">'+globalAnalysisIdx+'</td><td class="r-name">'+esc(r.st.name)+'</td>';
+      html += '<tr><td class="' + ordClass + '">'+globalAnalysisIdx+'</td><td class="r-name">'+esc(r.st.name)+'</td>';
       stList.forEach(s => html += '<td>'+(r.counts[s.id]||0)+'</td>');
       html += '<td><b>'+r.pct+'%</b></td></tr>';
     });
@@ -7451,7 +7467,7 @@ function buildReportHTML(students, sessions, records, rows, title, statuses, gro
 
   if(curL && Array.isArray(curL.exams) && curL.exams.length > 0){
     html += '<div class="r-section">نتائج ودرجات الاختبارات</div>';
-    html += '<table class="r-table"><thead><tr><th class="ord-col">م</th><th class="r-name">'+esc(sd.studentLabel)+'</th>';
+    html += '<table class="r-table"><thead><tr><th class="' + ordClass + '">م</th><th class="r-name">'+esc(sd.studentLabel)+'</th>';
     curL.exams.forEach(ex => html += '<th>' + esc(ex.name) + '<br><span style="font-size:7px">(' + ex.maxScore + ')</span></th>');
     html += '<th>المتوسط</th></tr></thead><tbody>';
     let globalExamIdx = 0;
@@ -7462,7 +7478,7 @@ function buildReportHTML(students, sessions, records, rows, title, statuses, gro
       }
       sec.list.forEach(st => {
         globalExamIdx++;
-        html += '<tr><td class="ord-col">'+globalExamIdx+'</td><td class="r-name">'+esc(st.name)+'</td>';
+        html += '<tr><td class="' + ordClass + '">'+globalExamIdx+'</td><td class="r-name">'+esc(st.name)+'</td>';
         let tot = 0, ecnt = 0;
         curL.exams.forEach(ex => {
           const isExcluded = (curL.examExclusions && curL.examExclusions[st.id] && curL.examExclusions[st.id][ex.id]);
