@@ -335,8 +335,16 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v47';
+const APP_VERSION = 'v48';
 const CHANGELOG = {
+  v48: [
+    'إصلاح الانتقال والتمييز التلقائي للطالب من البحث الخارجي: الانتقال المباشر لتبويب الأرشيف أو الدرس وتفاصيل الشهر فور النقر على «فتح في الأرشيف»، مع التمرير السلس وتمييز صف الطالب بوميض لوني واضح',
+    'إصلاح تحديد اليوم الحالي ومطابقة حضور الحصص: منع إنشاء أي حصص وهمية فارغة عند مشاركة الحضور، ومطابقة التواريخ بتوقيت الجهاز المحلي بدقة، وعرض عدد الحاضرين في كل حصة بالقائمة',
+    'إصلاح فلترة الحاضرين فقط: ربط زر تصفية الحضور بالحصة المسجل بها حضور فعلياً بدقة ومنع ظهور 0 طلاب عند وجود حضور بالحصة الجارية',
+    'إصلاح المزامنة اللحظية (Wi-Fi P2P): معالجة خطأ حالة الاتصال (Called in wrong state: stable)، والتحقق الذكي من نوع كود الـ QR (عرض المضيف مقابل رد المساعد) مع اختصار نصوص الاتصال لسرعة فائقة في المسح',
+    'تطوير واجهة نقل وتكرار الطلاب (التحديد المتعدد): استبدال القائمة التقليدية الداكنة ببطاقات لمسية بيضاء عصرية مقسمة للدروس الحالية والشهور المؤرشفة بأيقونات متجهة سادة وبدون أي إيموجي',
+    'ترقية تقارير الطباعة PDF والـ Excel: تكرار ترويسة الجدول في كل صفحة مطبوعة (thead) بلون كحلي فخم وعالي التباين، واستبدال نصوص «9 من 9» بشارات ذكية ملونة (Badge Pills) ونسب واضحة دون أي نصوص متداخلة في الإكسيل'
+  ],
   v47: [
     'تسريع مسح الـ QR والمزامنة اللحظية (Wi-Fi P2P): دمج ماسح الكاميرا مباشرة داخل نافذة المزامنة دون إغلاقها، مع تفعيل التسريع العتادي الفائق (BarcodeDetector) وتقليل أبعاد المعالجة لمنع أي بطء أو تجميد في الهاتف والتقاط الكود لحظياً فور توجيه الكاميرا',
     'نافذة سفلية عصرية (Bottom Sheet) لتصفية الطلاب: استبدال القائمة المنسدلة التقليدية بنافذة سفلية أنيقة وسلسة على الهاتف تحتوي على بطاقات وشارات لمسية واضحة (كل الطلاب، الحاضرون فقط، الحاضرون بالشهر، الغائبون، وتصفية الحصص) بأيقونات سادة موحدة',
@@ -699,7 +707,15 @@ function defaultStatuses(){
   ];
 }
 function nowMonth(){ return { monthNumber: new Date().getMonth()+1, year: new Date().getFullYear() }; }
-function todayStr(){ return new Date().toISOString().slice(0,10); }
+function formatLocalDate(d){
+  if(!d || isNaN(new Date(d).getTime())) d = new Date();
+  else d = new Date(d);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+function todayStr(){ return formatLocalDate(new Date()); }
 
 function defaultState(){
   const m = nowMonth();
@@ -1119,7 +1135,7 @@ function fillSessions(lesson){
   lesson.sessions = dates.map((d, i) => ({
     id: uid('ss'),
     label: 'حصة ' + (i+1),
-    date: d.toISOString().slice(0,10),
+    date: formatLocalDate(d),
     dateLabel: formatDate(d)
   }));
 }
@@ -3424,15 +3440,32 @@ function bulkMoveStudentsModal(sourceContainer, isCopy, isFromArchive = false, a
     return;
   }
 
-  let html = '<p style="font-size:13px;font-weight:700;margin-bottom:12px">تم تحديد <b style="color:var(--primary)">' + selectedStudentIds.size + '</b> طالب من «' + esc(sourceName) + '».</p>'
-    + '<div class="form-row"><label>الوجهة المستهدفة (درس حالي أو شهر مؤرشف)'
-    +   '<select id="bm_target_destination" style="font-weight:700;padding:8px">'
-    +     (activeLessons.length > 0 ? ('<optgroup label="الدروس الحالية">' + activeLessons.map(d => '<option value="' + d.id + '">' + esc(d.label) + '</option>').join('') + '</optgroup>') : '')
-    +     (archiveMonths.length > 0 ? ('<optgroup label="الشهور المؤرشفة">' + archiveMonths.map(d => '<option value="' + d.id + '">' + esc(d.label) + '</option>').join('') + '</optgroup>') : '')
-    +   '</select>'
-    + '</label></div>'
-    + '<div class="form-row" id="bm_group_row"><label>المجموعة في الوجهة المستهدفة'
-    +   '<select id="bm_target_group"><option value="">بدون مجموعة</option></select>'
+  let defaultSelectedId = allDestinations[0] ? allDestinations[0].id : '';
+
+  let html = '<p style="font-size:13px;font-weight:700;margin-bottom:10px">تم تحديد <b style="color:var(--primary)">' + selectedStudentIds.size + '</b> طالب من «' + esc(sourceName) + '».</p>'
+    + '<input type="hidden" id="bm_target_destination" value="' + defaultSelectedId + '">'
+    + '<div class="form-row"><label style="font-size:12.5px;font-weight:800;color:var(--text);margin-bottom:6px;display:block">اختر الوجهة المستهدفة (درس حالي أو شهر مؤرشف):</label>'
+    +   '<div class="bulk-dest-list" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:6px;background:#f8fafc;display:flex;flex-direction:column;gap:6px">'
+    +     (activeLessons.length > 0 ? ('<div style="font-size:11px;font-weight:800;color:var(--primary);padding:4px 6px">الدروس الحالية النشطة:</div>'
+          + activeLessons.map(d => '<div class="bulk-dest-card ' + (d.id === defaultSelectedId ? 'active' : '') + '" data-dest-id="' + d.id + '" style="padding:8px 10px;background:#fff;border:1px solid ' + (d.id === defaultSelectedId ? 'var(--primary)' : 'var(--border)') + ';border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px">'
+            + '<div style="display:flex;align-items:center;gap:8px">'
+            +   '<span style="background:#e0e7ff;color:#3730a3;padding:4px;border-radius:6px;display:flex">' + appIcon('book', 15) + '</span>'
+            +   '<div><div style="font-size:12.5px;font-weight:800;color:var(--text)">' + esc(d.obj.name || 'درس') + '</div><div style="font-size:10.5px;color:var(--muted)">' + buildMonthTitle(d.obj.monthNumber) + (d.obj.year ? ' ' + d.obj.year : '') + ' (' + (d.obj.students ? d.obj.students.length : 0) + ' طالب)</div></div>'
+            + '</div>'
+            + '<span class="dest-badge" style="font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:4px;background:' + (d.id === defaultSelectedId ? 'var(--primary)' : '#e2e8f0') + ';color:' + (d.id === defaultSelectedId ? '#fff' : '#334155') + '">' + (d.id === defaultSelectedId ? 'محدد' : 'اختيار') + '</span>'
+            + '</div>').join('')) : '')
+    +     (archiveMonths.length > 0 ? ('<div style="font-size:11px;font-weight:800;color:var(--muted);padding:8px 6px 4px">الشهور المؤرشفة:</div>'
+          + archiveMonths.map(d => '<div class="bulk-dest-card ' + (d.id === defaultSelectedId ? 'active' : '') + '" data-dest-id="' + d.id + '" style="padding:8px 10px;background:#fff;border:1px solid ' + (d.id === defaultSelectedId ? 'var(--primary)' : 'var(--border)') + ';border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px">'
+            + '<div style="display:flex;align-items:center;gap:8px">'
+            +   '<span style="background:#f1f5f9;color:#475569;padding:4px;border-radius:6px;display:flex">' + appIcon('archive', 15) + '</span>'
+            +   '<div><div style="font-size:12.5px;font-weight:800;color:var(--text)">' + esc(d.obj.lessonName || 'درس') + '</div><div style="font-size:10.5px;color:var(--muted)">شهر مؤرشف ' + d.obj.monthNumber + '/' + d.obj.year + ' (' + (d.obj.students ? d.obj.students.length : 0) + ' طالب)</div></div>'
+            + '</div>'
+            + '<span class="dest-badge" style="font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:4px;background:' + (d.id === defaultSelectedId ? 'var(--primary)' : '#e2e8f0') + ';color:' + (d.id === defaultSelectedId ? '#fff' : '#334155') + '">' + (d.id === defaultSelectedId ? 'محدد' : 'اختيار') + '</span>'
+            + '</div>').join('')) : '')
+    +   '</div>'
+    + '</div>'
+    + '<div class="form-row" id="bm_group_row" style="margin-top:8px"><label>المجموعة في الوجهة المستهدفة'
+    +   '<select id="bm_target_group" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);width:100%"><option value="">بدون مجموعة</option></select>'
     + '</label></div>'
     + '<div class="form-row" style="margin-top:10px">'
     +   '<label class="switch-row" style="padding:4px 0">'
@@ -3454,6 +3487,26 @@ function bulkMoveStudentsModal(sourceContainer, isCopy, isFromArchive = false, a
     const val = $('#bm_target_destination') ? $('#bm_target_destination').value : '';
     return allDestinations.find(d => d.id === val);
   }
+
+  $$('.bulk-dest-card').forEach(card => {
+    card.onclick = () => {
+      const destId = card.dataset.destId;
+      $('#bm_target_destination').value = destId;
+      $$('.bulk-dest-card').forEach(c => {
+        const isCur = (c.dataset.destId === destId);
+        c.classList.toggle('active', isCur);
+        c.style.borderColor = isCur ? 'var(--primary)' : 'var(--border)';
+        c.style.background = isCur ? '#eff6ff' : '#fff';
+        const b = c.querySelector('.dest-badge');
+        if(b){
+          b.textContent = isCur ? 'محدد' : 'اختيار';
+          b.style.background = isCur ? 'var(--primary)' : '#e2e8f0';
+          b.style.color = isCur ? '#fff' : '#334155';
+        }
+      });
+      updateGroups();
+    };
+  });
 
   function updateGroups(){
     const dest = getSelectedDestination();
@@ -4299,15 +4352,24 @@ function renderLessonDetail(){
 
   // تصفية حسب حالة الحضور (عرض الحاضرين فقط)
   const today = todayStr();
-  const todaySess = (L.sessions || []).find(s => s.date === today);
-  let targetSession = todaySess;
-  if(!targetSession && L.sessions && L.sessions.length > 0){
-    const sessionsWithRecords = L.sessions.filter(s => {
-      return Object.values(L.records || {}).some(r => r && r[s.id] && r[s.id].status);
+  // 1. حصة بتاريخ اليوم وبها سجلات حضور
+  let targetSession = (L.sessions || []).find(s => {
+    const isToday = s.date && (s.date === today || formatLocalDate(s.date) === today);
+    const hasRecs = Object.values(L.records || {}).some(r => r && r[s.id] && isPresentStatus(r[s.id].status, eff));
+    return isToday && hasRecs;
+  });
+  // 2. إن لم توجد، أي حصة بتاريخ اليوم
+  if(!targetSession){
+    targetSession = (L.sessions || []).find(s => s.date && (s.date === today || formatLocalDate(s.date) === today));
+  }
+  // 3. إن لم توجد أو كانت فارغة، نختار آخر حصة مسجل بها حضور فعلي
+  if(!targetSession || !Object.values(L.records || {}).some(r => r && r[targetSession.id] && isPresentStatus(r[targetSession.id].status, eff))){
+    const sessionsWithPresent = (L.sessions || []).filter(s => {
+      return Object.values(L.records || {}).some(r => r && r[s.id] && isPresentStatus(r[s.id].status, eff));
     });
-    if(sessionsWithRecords.length > 0){
-      targetSession = sessionsWithRecords[sessionsWithRecords.length - 1];
-    } else {
+    if(sessionsWithPresent.length > 0){
+      targetSession = sessionsWithPresent[sessionsWithPresent.length - 1];
+    } else if(!targetSession && L.sessions && L.sessions.length > 0){
       targetSession = L.sessions[0];
     }
   }
@@ -6578,8 +6640,15 @@ function showComprehensiveReport(lesson, initialMode){
       t += '<th>النسبة الكلية</th></tr></thead><tbody>';
       rows.forEach(r => {
         t += '<tr><td class="sticky-col"><span class="comp-st-name">' + esc(r.st.name) + '</span><span class="comp-st-phone">' + esc(localPhone(r.st.phone)) + '</span></td>';
-        r.per.forEach(p => t += '<td><span class="comp-count">' + p.done + '/' + p.total + '</span><b>' + p.pct + '%</b></td>');
-        t += '<td><b>' + r.pct + '%</b></td></tr>';
+        r.per.forEach(p => {
+          const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
+          const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
+          const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
+          t += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:6px;padding:3px 6px;min-width:40px;text-align:center"><div style="font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + '/' + p.total + '</div><div style="font-size:9.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+        });
+        const totBg = r.pct >= 90 ? '#dcfce7' : (r.pct >= 50 ? '#fef9c3' : '#fee2e2');
+        const totClr = r.pct >= 90 ? '#166534' : (r.pct >= 50 ? '#854d0e' : '#991b1b');
+        t += '<td><span style="display:inline-block;background:' + totBg + ';color:' + totClr + ';font-weight:800;padding:3px 8px;border-radius:6px;font-size:12px">' + r.pct + '%</span></td></tr>';
       });
     } else if(currentCompMode === 'exams'){
       t += '<th>متوسط الاختبارات</th></tr></thead><tbody>';
@@ -6731,7 +6800,7 @@ function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
       const row = [globalOrderIdx, '"' + String(r.st.name).replace(/"/g,'""') + '\n' + String(localPhone(r.st.phone)).replace(/"/g,'""') + '"'];
       if(groupByGroups) row.push('"' + String(sec.name || '-').replace(/"/g,'""') + '"');
       if(compMode === 'attendance'){
-        r.per.forEach(p => row.push('"' + p.done + ' من ' + p.total + '\n' + p.pct + '%"'));
+        r.per.forEach(p => row.push('"' + p.done + '/' + p.total + ' (' + p.pct + '%)"'));
         row.push('"' + r.pct + '%"');
       } else if(compMode === 'exams'){
         r.per.forEach(p => {
@@ -6803,8 +6872,15 @@ function printComprehensiveReport(lesson, data, mode, groupByGroups){
       html += '<tr><td class="' + ordClass + '">' + globalOrderIdx + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-weight:400;font-size:7px;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
 
       if(compMode === 'attendance'){
-        r.per.forEach(p => html += '<td>' + p.done + '/' + p.total + '<br><b>' + p.pct + '%</b></td>');
-        html += '<td><b>' + r.pct + '%</b></td>';
+        r.per.forEach(p => {
+          const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
+          const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
+          const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
+          html += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:4px;padding:1px 3px;min-width:32px;text-align:center"><div style="font-size:7.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + '/' + p.total + '</div><div style="font-size:6.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+        });
+        const totBg = r.pct >= 90 ? '#dcfce7' : (r.pct >= 50 ? '#fef9c3' : '#fee2e2');
+        const totClr = r.pct >= 90 ? '#166534' : (r.pct >= 50 ? '#854d0e' : '#991b1b');
+        html += '<td><span style="display:inline-block;background:' + totBg + ';color:' + totClr + ';font-weight:800;padding:2px 5px;border-radius:4px;font-size:8px">' + r.pct + '%</span></td>';
       } else if(compMode === 'exams'){
         r.per.forEach(p => {
           if(p.isHiddenFromExams) html += '<td><span style="font-size:7px;color:#b91c1c">مستبعد</span></td>';
@@ -6849,8 +6925,15 @@ function downloadComprehensivePrintableHTML(lesson, data, mode){
     html += '<th>النسبة الكلية</th></tr></thead><tbody>';
     rows.forEach((r, i) => {
       html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
-      r.per.forEach(p => html += '<td>' + p.done + '/' + p.total + '<br><b>' + p.pct + '%</b></td>');
-      html += '<td><b>' + r.pct + '%</b></td></tr>';
+      r.per.forEach(p => {
+        const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
+        const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
+        const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
+        html += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:4px;padding:1px 3px;min-width:32px;text-align:center"><div style="font-size:7.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + '/' + p.total + '</div><div style="font-size:6.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+      });
+      const totBg = r.pct >= 90 ? '#dcfce7' : (r.pct >= 50 ? '#fef9c3' : '#fee2e2');
+      const totClr = r.pct >= 90 ? '#166534' : (r.pct >= 50 ? '#854d0e' : '#991b1b');
+      html += '<td><span style="display:inline-block;background:' + totBg + ';color:' + totClr + ';font-weight:800;padding:2px 5px;border-radius:4px;font-size:8px">' + r.pct + '%</span></td></tr>';
     });
   } else if(compMode === 'exams'){
     html += '<th>متوسط الاختبارات</th></tr></thead><tbody>';
@@ -6881,6 +6964,36 @@ function downloadComprehensivePrintableHTML(lesson, data, mode){
 
   downloadPrintableReportHTML(html, 'تقرير_شامل_' + lesson.name);
 }
+
+function downloadPrintableReportHTML(bodyHtml, filename){
+  const fullHtml = '<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n'
+    + '<meta charset="UTF-8">\n'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
+    + '<title>' + esc(filename) + '</title>\n'
+    + '<style>\n'
+    + 'body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 20px; background: #fff; color: #1e293b; direction: rtl; }\n'
+    + 'table.r-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 10px; table-layout: fixed; }\n'
+    + 'table.r-table th, table.r-table td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: center; word-break: break-word; }\n'
+    + 'table.r-table thead th { background: #2E3A87; color: #fff; font-weight: 800; font-size: 11.5px; }\n'
+    + 'table.r-table thead th.ord-col { background: #1e2558; color: #fbbf24; width: 30px; }\n'
+    + 'table.r-table tr:nth-child(even) { background: #f8fafc; }\n'
+    + '.r-title { font-size: 18px; font-weight: 800; color: #2E3A87; text-align: center; margin-bottom: 4px; }\n'
+    + '.r-sub { font-size: 13px; font-weight: 700; color: #64748b; text-align: center; margin-bottom: 12px; }\n'
+    + '.r-name { text-align: right !important; font-weight: 700; }\n'
+    + '.r-foot { font-size: 11px; color: #64748b; margin-top: 10px; text-align: center; font-weight: 600; }\n'
+    + '@media print {\n'
+    + '  body { padding: 0; }\n'
+    + '  table.r-table { page-break-inside: auto; }\n'
+    + '  table.r-table thead { display: table-header-group; }\n'
+    + '  table.r-table tr { page-break-inside: avoid; }\n'
+    + '  table.r-table thead th { background: #2E3A87 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }\n'
+    + '}\n'
+    + '</style>\n</head>\n<body>\n'
+    + bodyHtml
+    + '\n</body>\n</html>';
+  downloadBlob(new Blob([fullHtml], { type: 'text/html;charset=utf-8' }), (filename || 'تقرير') + '.html');
+}
+
 
 /* ---------- تصدير وطباعة تقرير الاختبارات المنفرد (v34) ---------- */
 function exportExamsCSV(lesson, groupMode){
@@ -10638,13 +10751,20 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
     + '</option>';
 
   if (sessions.length > 0) {
+    const eff = effectiveStatuses(lesson);
     sessionOptions += sessions.map(s => {
       const isSel = (selectedSessionId !== '__today__' && s.id === selectedSessionId);
-      const isToday = (s.date === today);
+      const isToday = (s.date === today || (s.date && formatLocalDate(s.date) === today));
+      let presCount = 0;
+      Object.values(lesson.records || {}).forEach(r => {
+        if(r && r[s.id] && isPresentStatus(r[s.id].status, eff)) presCount++;
+      });
+      const countLabel = presCount > 0 ? (' - ' + presCount + ' حاضر') : ' (لا يوجد حضور مسجل)';
       return '<option value="' + s.id + '"' + (isSel ? ' selected' : '') + '>'
         + esc(s.label)
         + (s.date ? ' (' + s.date + ')' : '')
-        + (isToday ? ' [اليوم]' : '')
+        + (isToday ? ' [حصة اليوم]' : '')
+        + countLabel
         + '</option>';
     }).join('');
     sessionOptions += '<option value="__all__">كل حصص الشهر دفعة واحدة (' + sessions.length + ' حصة)</option>';
@@ -10743,21 +10863,23 @@ function openAttendanceMergeModal(lesson, defaultSessionId = null, isArchive = f
       return { scope: 'all_sessions', sessId: null, sessionObj: null };
     }
     if (selVal === '__today__') {
-      let tSess = (lesson.sessions || []).find(s => s.date === today);
+      // 1. البحث عن حصة تطابق تاريخ اليوم ولديها سجلات حضور
+      let tSess = (lesson.sessions || []).find(s => {
+        const matchesDate = s.date && (s.date === today || formatLocalDate(s.date) === today);
+        const hasRecs = Object.values(lesson.records || {}).some(r => r && r[s.id] && r[s.id].status);
+        return matchesDate && hasRecs;
+      });
+      // 2. إذا لم توجد حصة بتاريخ اليوم وبها سجلات، نبحث عن أي حصة بتاريخ اليوم
       if (!tSess) {
-        if (!isArchive) {
-          tSess = {
-            id: 'sess_' + uid('today'),
-            label: 'حصة اليوم (' + today + ')',
-            date: today,
-            dateLabel: typeof formatDate === 'function' ? formatDate(new Date()) : today
-          };
-          if (!lesson.sessions) lesson.sessions = [];
-          lesson.sessions.push(tSess);
-          saveState();
-          if (typeof renderLessonDetail === 'function' && currentLessonId === lesson.id) {
-            renderLessonDetail();
-          }
+        tSess = (lesson.sessions || []).find(s => s.date && (s.date === today || formatLocalDate(s.date) === today));
+      }
+      // 3. إذا لم توجد، نختار آخر حصة تم تسجيل حضور فعلي بها لتفادي إنشاء أي حصص وهمية فارغة
+      if (!tSess) {
+        const sessionsWithRecords = (lesson.sessions || []).filter(s => {
+          return Object.values(lesson.records || {}).some(r => r && r[s.id] && r[s.id].status);
+        });
+        if (sessionsWithRecords.length > 0) {
+          tSess = sessionsWithRecords[sessionsWithRecords.length - 1];
         } else {
           tSess = autoSession || (lesson.sessions && lesson.sessions[0]);
         }
@@ -12885,7 +13007,22 @@ function openP2PLiveSyncModal(lesson){
     const area = $('#p2p_client_scanner_area');
     startInlineP2PScanner(area, (scannedSDP) => {
       try {
-        const offerObj = JSON.parse(atob(scannedSDP));
+        let rawStr = scannedSDP;
+        try { rawStr = atob(scannedSDP); } catch(e){}
+        const parsed = JSON.parse(rawStr);
+        const offerObj = parsed.sdp ? parsed : (parsed.type ? parsed : null);
+
+        if(!offerObj || (offerObj.type && offerObj.type !== 'offer' && offerObj.type !== 'DAFTAR_P2P_OFFER')){
+          alert('⚠️ الكود الممسوح ليس كود المضيف (Offer)! يرجى التأكد من مسح كود المضيف الظاهر على شاشة هاتف الأستاذ.');
+          return;
+        }
+
+        const cleanOffer = {
+          type: 'offer',
+          sdp: offerObj.sdp || offerObj
+        };
+
+        if(p2pPeer){ try{ p2pPeer.close(); }catch(e){} }
         p2pPeer = new RTCPeerConnection({ iceServers: [] });
         p2pPeer.ondatachannel = (e) => {
           p2pDataChannel = e.channel;
@@ -12897,7 +13034,11 @@ function openP2PLiveSyncModal(lesson){
             const box = $('#p2p_client_answer_wrap');
             if(wrap && box){
               box.style.display = 'block';
-              const compactSDP = btoa(JSON.stringify(p2pPeer.localDescription));
+              const answerPacket = {
+                type: 'DAFTAR_P2P_ANSWER',
+                sdp: p2pPeer.localDescription.sdp
+              };
+              const compactSDP = btoa(JSON.stringify(answerPacket));
               if(typeof qrcodegen !== 'undefined' && qrcodegen.encodeText){
                 const qr = qrcodegen.encodeText(compactSDP, qrcodegen.QrCode.Ecc.LOW);
                 wrap.innerHTML = qr.toSvgString(2);
@@ -12907,12 +13048,12 @@ function openP2PLiveSyncModal(lesson){
             }
           }
         };
-        p2pPeer.setRemoteDescription(offerObj).then(() => {
+        p2pPeer.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: cleanOffer.sdp })).then(() => {
           return p2pPeer.createAnswer();
         }).then(answer => {
           return p2pPeer.setLocalDescription(answer);
         }).catch(err => {
-          alert('فشل تهيئة الاتصال: ' + err.message);
+          alert('فشل تهيئة الاتصال على هاتف المساعد: ' + err.message);
         });
       } catch(err){
         alert('كود الربط غير صالح أو تالف.');
@@ -12924,14 +13065,47 @@ function openP2PLiveSyncModal(lesson){
     const area = $('#p2p_host_scanner_area');
     startInlineP2PScanner(area, (scannedSDP) => {
       try {
-        const answerObj = JSON.parse(atob(scannedSDP));
-        if(p2pPeer){
-          p2pPeer.setRemoteDescription(answerObj).then(() => {
-            showToastMessage('تم تسجيل رد المساعد وتثبيت الاتصال المباشر بنجاح!');
+        let rawStr = scannedSDP;
+        try { rawStr = atob(scannedSDP); } catch(e){}
+        const parsed = JSON.parse(rawStr);
+        const answerObj = parsed.sdp ? parsed : (parsed.type ? parsed : null);
+
+        if(!answerObj){
+          alert('كود الرد غير صالح أو فارغ.');
+          return;
+        }
+
+        if(answerObj.type === 'offer' || answerObj.type === 'DAFTAR_P2P_OFFER'){
+          alert('⚠️ تم مسح كود المضيف بدلاً من كود الرد! يرجى توجيه الكاميرا إلى كود الرد الظاهر على هاتف المساعد بعد قيامه بمسح كودك.');
+          return;
+        }
+
+        const cleanAnswer = {
+          type: 'answer',
+          sdp: answerObj.sdp || answerObj
+        };
+
+        if(!p2pPeer){
+          initHostP2P();
+        }
+
+        if(p2pPeer.signalingState !== 'have-local-offer'){
+          // إذا كانت الحالة stable أو مغلقة، نعيد تجهيز الـ Offer أولاً ثم نطبق الـ Answer فوراً
+          p2pPeer.createOffer().then(offer => p2pPeer.setLocalDescription(offer)).then(() => {
+            return p2pPeer.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: cleanAnswer.sdp }));
+          }).then(() => {
+            showToastMessage('✅ تم تثبيت رد المساعد وبدء الاتصال المباشر بنجاح!');
           }).catch(err => {
             alert('فشل تثبيت رد المساعد: ' + err.message);
           });
+          return;
         }
+
+        p2pPeer.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: cleanAnswer.sdp })).then(() => {
+          showToastMessage('✅ تم تسجيل رد المساعد وتثبيت الاتصال المباشر بنجاح!');
+        }).catch(err => {
+          alert('فشل تثبيت رد المساعد: ' + err.message);
+        });
       } catch(err){
         alert('كود الرد غير صالح.');
       }
@@ -13040,7 +13214,8 @@ function renderP2POfferQR(desc){
   const wrap = $('#p2p_host_qr_wrap');
   if(!wrap) return;
   try {
-    const compactSDP = btoa(JSON.stringify(desc));
+    const offerPacket = { type: 'DAFTAR_P2P_OFFER', sdp: desc.sdp };
+    const compactSDP = btoa(JSON.stringify(offerPacket));
     if (typeof qrcodegen !== 'undefined' && qrcodegen.encodeText) {
       const qr = qrcodegen.encodeText(compactSDP, qrcodegen.QrCode.Ecc.LOW);
       wrap.innerHTML = qr.toSvgString(2);
@@ -13656,30 +13831,62 @@ function bindEvents(){
       }
     }
     else if(act === 'open-student'){
+      switchTab('lessons');
+      const lHome = $('#lessonsHome');
+      const lDetail = $('#lessonDetail');
+      if(lHome) lHome.style.display = 'none';
+      if(lDetail) lDetail.style.display = 'block';
+      const gs = $('#globalSearch');
+      if(gs){ gs.value = ''; renderGlobalSearch(); }
       pushAppHistory('lesson-detail', { lessonId: lessonId });
       currentLessonId = lessonId;
       const st = state.lessons.find(x=>x.id===lessonId)?.students.find(x=>x.id===id);
-      lessonFilterQuery = st ? st.name : '';
+      lessonFilterQuery = '';
       groupFilterQuery = '';
       lessonAttFilterQuery = 'all';
       lessonCurrentPage = 1;
-      if($('#lessonSearch')) $('#lessonSearch').value = lessonFilterQuery;
-      if($('#clearLessonSearch')) $('#clearLessonSearch').style.display = lessonFilterQuery ? 'block' : 'none';
+      if($('#lessonSearch')) $('#lessonSearch').value = '';
+      if($('#clearLessonSearch')) $('#clearLessonSearch').style.display = 'none';
       renderLessonDetail();
+      setTimeout(() => {
+        const row = document.querySelector(`tr[data-id="${id}"], tr[data-student-id="${id}"]`)
+          || Array.from(document.querySelectorAll('#attendanceTable tr')).find(r => r.textContent.includes(st ? st.name : ''));
+        if(row){
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row.classList.add('row-highlight-flash');
+          setTimeout(() => row.classList.remove('row-highlight-flash'), 2500);
+        }
+      }, 100);
     }
     else if(act === 'open-archived-student'){
       const aIdx = parseInt(t.dataset.archIdx, 10);
       const a = state.archive[aIdx];
       if(!a) return;
+      switchTab('archive');
+      const archList = $('#archiveList');
+      const archDetail = $('#archiveDetail');
+      if(archList) archList.style.display = 'none';
+      if(archDetail) archDetail.style.display = 'block';
+      const gs = $('#globalSearch');
+      if(gs){ gs.value = ''; renderGlobalSearch(); }
       pushAppHistory('archive-detail', { archIdx: aIdx });
       currentArchiveIdx = aIdx;
       const st = (a.students || archiveStudents(a) || []).find(x => x.id === id);
-      archiveFilterQuery = st ? st.name : '';
+      archiveFilterQuery = '';
       archiveGroupFilterQuery = '';
       archiveCurrentPage = 1;
+      if($('#archiveSearch')) $('#archiveSearch').value = '';
+      if($('#clearArchiveSearch')) $('#clearArchiveSearch').style.display = 'none';
       renderArchiveDetail(aIdx);
-      if($('#archiveSearch')) $('#archiveSearch').value = archiveFilterQuery;
-      if($('#clearArchiveSearch')) $('#clearArchiveSearch').style.display = archiveFilterQuery ? 'block' : 'none';
+      setTimeout(() => {
+        const row = document.querySelector(`tr[data-id="${id}"], tr[data-student-id="${id}"]`)
+          || Array.from(document.querySelectorAll('#archiveDetail tr')).find(r => r.textContent.includes(st ? st.name : ''));
+        if(row){
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row.classList.add('row-highlight-flash');
+          setTimeout(() => row.classList.remove('row-highlight-flash'), 2500);
+        }
+      }, 100);
     }
     else if(act === 'edit-session-label'){
       const L = curLesson();

@@ -1996,3 +1996,89 @@ body.lite-mode .lesson-card {
   from { transform: translateY(0); }
   to { transform: translateY(100%); }
 }
+
+/* v48: وميض تمييز صف الطالب عند الانتقال من البحث */
+@keyframes rowHighlightPulse {
+  0% { background-color: #fef08a !important; }
+  50% { background-color: #fde047 !important; }
+  100% { background-color: transparent; }
+}
+.row-highlight-flash {
+  animation: rowHighlightPulse 2.5s ease forwards;
+}
+
+/* v48: تكرار ترويسة الجدول في كل صفحات الطباعة PDF */
+@media print {
+  table.r-table {
+    page-break-inside: auto !important;
+  }
+  table.r-table thead {
+    display: table-header-group !important;
+  }
+  table.r-table tfoot {
+    display: table-footer-group !important;
+  }
+  table.r-table tr {
+    page-break-inside: avoid !important;
+    page-break-after: auto !important;
+  }
+  table.r-table thead th {
+    background: #2E3A87 !important;
+    color: #ffffff !important;
+    border: 1px solid #1e2440 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  table.r-table thead th.ord-col {
+    background: #1e2558 !important;
+    color: #fbbf24 !important;
+  }
+}
+
+/* v48: تحسينات العرض على الهاتف ومنع اقتصاص الهوامش */
+@media (max-width: 600px) {
+  .detail-filters {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    align-items: stretch !important;
+  }
+  .search-input-wrap {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+  }
+  .lesson-search {
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .group-filter,
+  #lessonAttFilterBtn {
+    flex: 1 1 calc(50% - 4px) !important;
+    min-width: 130px !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+  }
+  select.group-filter {
+    padding-inline-end: 24px !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+  }
+  #attendanceTable th.sticky-col,
+  #attendanceTable td.sticky-col {
+    min-width: 140px !important;
+    max-width: 160px !important;
+    font-size: 12.5px !important;
+  }
+  .table-wrap td .empty-state {
+    position: sticky !important;
+    right: 12px !important;
+    max-width: calc(100vw - 40px) !important;
+    margin: 0 auto !important;
+    text-align: center !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+  }
+}

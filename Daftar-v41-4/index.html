@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2E3A87">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Daftar">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<title>Daftar</title>
+<link rel="stylesheet" href="styles.css">
+<style id="printPageRule"></style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="brand" id="brandHome" role="button" tabindex="0" title="العودة للرئيسية">
+    <img class="brand-logo" src="icon.svg" alt="Daftar">
+    <div>
+      <h1 id="appTitle">Daftar</h1>
+      <div class="brand-tag" id="appTagline">جدول حضور وغياب</div>
+      <div class="month-title" id="monthSubtitle">…</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <div class="notif-wrap">
+      <button id="notifBtn" class="btn btn-ghost" title="جدول اليوم والتذكيرات">🔔<span id="notifDot" class="notif-dot" hidden></span></button>
+      <div id="notifPanel" class="notif-panel" hidden></div>
+    </div>
+    <button id="weeklyMsgBtn" class="btn btn-whatsapp">📨 الرسالة الأسبوعية</button>
+    <span id="autosaveBadge" class="autosave-status"></span>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="lessons">📚 الدروس</button>
+  <button class="tab" data-tab="archive">📦 الأرشيف</button>
+  <button class="tab" data-tab="settings">⚙️ الإعدادات</button>
+</nav>
+
+<main>
+
+  <!-- ===================== الدروس ===================== -->
+  <section id="tab-lessons" class="tab-panel active">
+
+    <div id="lessonsHome">
+      <div id="incomeCard" class="income-card" hidden></div>
+      <div id="todayBanner" class="today-banner" hidden></div>
+      <div class="toolbar">
+        <button id="addLessonBtn" class="btn">➕ درس جديد</button>
+        <button id="openAnalyticsBtn" class="btn btn-outline" title="شاشة التحليلات والرسوم البيانية">📊 الإحصائيات العامة</button>
+      </div>
+      <div id="dashboardOverview" class="dashboard-card"></div>
+      <div class="search-box">
+        <input id="globalSearch" type="text" placeholder="🔍 بحث عن طالب في كل الدروس…">
+        <div id="globalSearchResults" class="search-results"></div>
+      </div>
+      <div id="lessonsList" class="lessons-list"></div>
+    </div>
+
+    <div id="lessonDetail" style="display:none">
+      <div class="detail-top">
+        <button id="backToListBtn" class="btn btn-outline btn-sm">→ رجوع للدروس</button>
+        <div class="lesson-head">
+          <h2 id="lessonTitle"></h2>
+          <div class="lesson-meta" id="lessonMeta"></div>
+          <div class="lesson-income" id="lessonIncome"></div>
+        </div>
+      </div>
+      <div class="lesson-subtabs">
+        <button id="subtabAttendance" class="subtab-btn active">📅 جدول الحضور</button>
+        <button id="subtabExams" class="subtab-btn">📝 درجات الاختبارات</button>
+      </div>
+      <div class="toolbar">
+        <button id="addStudentBtn" class="btn btn-primary">➕ عضو جديد</button>
+        <button id="bulkSelectBtn" class="btn btn-outline" title="تحديد متعدد لنقل أو تكرار الطلاب">☑️ تحديد متعدد</button>
+        <button id="seqMsgBtn" class="btn btn-outline" title="مراسلة تسلسلية عبر واتساب">📲 مراسلة جماعية</button>
+        <button id="hiddenStudentsBtn" class="btn btn-outline" style="display:none;color:#b91c1c;border-color:#fca5a5;font-weight:700" title="عرض واستعادة الطلاب المحجوبين">🚫 المحجوبون (<span id="hiddenCount">0</span>)</button>
+        <div class="toolbar-dropdown">
+          <button class="btn btn-outline" id="reportsMenuBtn">📊 التقارير ▾</button>
+          <div class="dropdown-menu" id="reportsMenu" hidden>
+            <button id="lessonReportBtn" class="dropdown-item">📊 تقرير الشهر</button>
+            <button id="examReportBtn" class="dropdown-item">📝 تقرير درجات الاختبارات</button>
+            <button id="examMsgReportBtn" class="dropdown-item" title="تقرير درجات الاختبار كرسالة نصية لواتساب للطلاب الحاضرين">📨 تقرير الاختبار كرسالة</button>
+            <button id="monthlyMsgBtn" class="dropdown-item" title="تقرير الشهر كرسالة واتساب للجروب">📨 تقرير كرسالة</button>
+            <button id="compReportBtn" class="dropdown-item" title="تقرير شامل: نسبة حضور كل طالب عبر كل الشهور المؤرشفة">📊 تقرير شامل (كل الشهور)</button>
+            <button id="blankSheetBtn" class="dropdown-item" title="ورقة حضور فارغة جاهزة للطباعة">📄 ورقة حضور</button>
+          </div>
+        </div>
+        <div class="toolbar-dropdown">
+          <button class="btn btn-outline" id="manageMenuBtn">⚙️ إدارة ▾</button>
+          <div class="dropdown-menu" id="manageMenu" hidden>
+            <button id="addSessionBtn" class="dropdown-item">➕ حصة</button>
+            <button id="regenSessionsBtn" class="dropdown-item">🔄 توليد الحصص</button>
+            <button id="changeMonthBtn" class="dropdown-item">🗓️ تغيير الشهر</button>
+            <button id="editLessonBtn" class="dropdown-item">✏️ تعديل الدرس</button>
+            <button id="lessonStatusesBtn" class="dropdown-item">🏷️ حالات هذا الدرس</button>
+            <button id="sortAttendanceBtn" class="dropdown-item" title="ترتيب الطلاب حسب نسبة الحضور">📈 ترتيب حسب الحضور</button>
+            <button id="addOldMonthLessonBtn" class="dropdown-item">📦 إضافة شهر قديم لهذا الدرس</button>
+            <button id="hiddenStudentsMenuBtn" class="dropdown-item">🚫 إدارة الطلاب المحجوبين</button>
+            <button id="smartDropoutHideBtn" class="dropdown-item">⚡ حجب المنقطعين ذكياً</button>
+            <button id="mergeAttendanceMenuBtn" class="dropdown-item">🔄 دمج ومشاركة الحضور (QR / ملف)</button>
+            <button id="exportLessonBtn" class="dropdown-item">⬇️ تصدير الدرس</button>
+            <button id="archiveLessonBtn" class="dropdown-item dropdown-danger">📦 أرشفة وإنهاء الشهر</button>
+          </div>
+        </div>
+      </div>
+      <div class="detail-filters">
+        <div id="exportReminder" class="export-reminder" hidden></div>
+        <div class="search-input-wrap" style="position:relative;flex:1;display:flex;align-items:center">
+          <input id="lessonSearch" type="text" placeholder="🔍 بحث داخل هذا الدرس (الاسم، الهاتف، الترتيب)…" class="lesson-search" style="padding-left:32px;width:100%">
+          <button id="clearLessonSearch" type="button" class="search-clear-btn" style="position:absolute;left:8px;background:none;border:none;color:#94a3b8;font-size:14px;cursor:pointer;display:none" title="مسح البحث">✕</button>
+        </div>
+        <select id="groupFilter" class="group-filter" title="تصفية حسب المجموعة"></select>
+      </div>
+      <div id="lessonPagWrapTop"></div>
+      <div id="attendanceWrap" class="table-wrap">
+        <table id="attendanceTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+          <tfoot id="tableFoot"></tfoot>
+        </table>
+      </div>
+      <div id="lessonPagWrapBottom"></div>
+      <div id="attendanceLegend" class="legend"></div>
+      <p id="attendanceHint" class="hint">💡 اضغط على خلية الحالة لاختيارها. زر 📝 يفتح ملاحظة لهذا اليوم تحديداً. اضغط على رأس الحصة للتحضير السريع الجماعي.</p>
+
+      <!-- جدول درجات الاختبارات المستقل -->
+      <div id="examsView" class="exams-view" style="display:none">
+        <div class="exams-toolbar">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <button id="addExamBtn" class="btn btn-primary btn-sm">➕ إضافة اختبار جديد</button>
+            <button id="printExamsReportBtn" class="btn btn-outline btn-sm" title="طباعة تقرير الاختبارات بصيغة PDF">🖨️ طباعة (PDF)</button>
+            <button id="exportExamsCsvBtn" class="btn btn-outline btn-sm" title="تصدير درجات الاختبارات إلى Excel">⬇️ تصدير (Excel)</button>
+            <select id="examGroupFilter" class="group-filter" style="font-size:12px;padding:4px 8px;min-width:140px;max-width:180px;height:32px" title="تصفية حسب مجموعة الاختبار">
+              <option value="">كل مجموعات الاختبار</option>
+            </select>
+            <button id="examGroupsBtn" class="btn btn-outline btn-sm" title="إدارة وتقسيم مجموعات الاختبارات">🏷️ مجموعات الاختبار</button>
+            <button id="hiddenExamStudentsBtn" class="btn btn-outline btn-sm" style="display:none;color:#b91c1c;border-color:#fca5a5" title="عرض واستعادة الطلاب المستبعدين من الاختبارات">👥 المستبعدون (<span id="hiddenExamCount">0</span>)</button>
+          </div>
+          <div id="examsMeta" class="muted" style="font-size:12px;font-weight:700"></div>
+        </div>
+        <div id="examsPagWrapTop"></div>
+        <div class="table-wrap">
+          <table id="examsTable">
+            <thead id="examsHead"></thead>
+            <tbody id="examsBody"></tbody>
+            <tfoot id="examsFoot"></tfoot>
+          </table>
+        </div>
+        <p class="hint">💡 أدخل الدرجة مباشرة في خانة كل طالب، وتُحسب النسبة المئوية تلقائياً. تُدمج درجات الاختبارات أيضاً في تقرير الشهر ورسائل الواتساب.</p>
+      </div>
+
+      <!-- شريط الإجراءات الجماعية للتحديد المتعدد -->
+      <div id="bulkActionBar" class="bulk-action-bar" style="display:none">
+        <div class="bulk-info"><span id="bulkSelectedCount">0</span> طالب محدد</div>
+        <div class="bulk-btns">
+          <button id="bulkMoveBtn" class="btn btn-primary btn-sm">🔄 نقل إلى درس/مجموعة...</button>
+          <button id="bulkCopyBtn" class="btn btn-outline btn-sm">📋 نسخ إلى درس آخر...</button>
+          <button id="bulkCancelBtn" class="btn btn-outline btn-sm">إلغاء التحديد</button>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ===================== الأرشيف ===================== -->
+  <section id="tab-archive" class="tab-panel">
+    <div class="panel-head">
+      <h2>الأرشيف</h2>
+      <p class="muted">الشهور المؤرشفة لكل الدروس محفوظة هنا (كل شهر مستقل)، ويمكنك فتح أي شهر لمراجعته وتعديل بياناته وتصدير تقاريره.</p>
+    </div>
+    <div class="toolbar" style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button id="addOldMonthArchiveBtn" class="btn btn-primary">➕ إضافة شهر قديم للأرشيف</button>
+      <button id="importSingleMonthArchiveBtn" class="btn btn-outline" title="استيراد ملف شهر مؤرشف مستقل تم تصديره">📥 استيراد شهر للأرشيف</button>
+      <input type="file" id="importSingleMonthInput" accept=".daftar-month,.json" style="display:none">
+    </div>
+    <div id="archiveList" class="archive-list"></div>
+    <div id="archiveDetail" style="display:none"></div>
+  </section>
+
+  <!-- ===================== الإعدادات ===================== -->
+  <section id="tab-settings" class="tab-panel">
+    <div class="panel-head">
+      <h2>الإعدادات</h2>
+      <p class="muted">حرّية كاملة في تعديل كل النصوص والعناوين والحالات.</p>
+    </div>
+
+    <div class="card">
+      <h3>إدارة الأعمدة والحقول</h3>
+      <p class="muted">تخصيص أسماء الأعمدة الأساسية وإضافة أعمدة مخصصة إضافية بجانب اسم الطالب مع إمكانية إعادة ترتيبها.</p>
+      <div class="grid2" style="margin-bottom:12px">
+        <label>عمود الطالب
+          <input id="set_studentLabel" type="text">
+        </label>
+        <label>عمود الملاحظات
+          <input id="set_notesLabel" type="text">
+        </label>
+      </div>
+      <div style="font-weight:700;font-size:14px;margin-bottom:6px">أعمدة مخصصة إضافية</div>
+      <div id="customFieldsList" class="status-edit-list"></div>
+      <button id="addFieldBtn" class="btn btn-outline" style="margin-top:8px">➕ عمود جديد</button>
+    </div>
+
+    <div class="card">
+      <h3>الحالات</h3>
+      <p class="muted">أضف حالات جديدة، أو عدّل الاسم واللون، أو احذف.</p>
+      <div id="statusList" class="status-edit-list"></div>
+      <button id="addStatusBtn" class="btn btn-outline">➕ حالة جديدة</button>
+    </div>
+
+    <div class="card">
+      <h3>⚠️ مؤشرات خطر الغياب</h3>
+      <p class="muted">مؤشرات تظهر بجانب اسم الطالب حسب نسبة حضوره. عدّل الاسم واللون والحد الأدنى لنسبة الحضور.</p>
+      <div id="indicatorList" class="status-edit-list"></div>
+    </div>
+
+    <div class="card">
+      <h3>مفاتيح التحكم والتفضيلات</h3>
+      <p class="muted">التحكم في الإشعارات والتنبيهات وخاصية الحفظ التلقائي عبر مفاتيح تشغيل وإيقاف فورية.</p>
+
+      <div class="switch-row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0">
+        <div>
+          <div class="switch-label">🔔 الإشعارات والتذكيرات بمواعيد المجموعات</div>
+          <div id="notifStatus" class="muted" style="font-size:12px;margin-top:2px"></div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="set_enableNotif">
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+
+      <div class="switch-row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0">
+        <div>
+          <div class="switch-label">💾 الحفظ التلقائي المباشر في ملف</div>
+          <div id="autosaveStatus" class="muted" style="font-size:12px;margin-top:2px"></div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="set_enableAutoSave">
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+
+      <div class="switch-row" style="justify-content:space-between;border-bottom:1px solid var(--border);padding:10px 0">
+        <div>
+          <div class="switch-label">⚠️ تنبيه الأيام التي لم تأتِ بعد</div>
+          <div class="muted" style="font-size:12px;margin-top:2px">تنبيه خفيف عند تسجيل حضور في يوم لم يأتِ بعد دون منع التسجيل.</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="set_warnFuture">
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+
+      <div class="switch-row" style="justify-content:space-between;padding:10px 0">
+        <div>
+          <div class="switch-label">⚡ وضع الأداء القياسي (لتخفيف التعليق والبطء على الهواتف الضعيفة)</div>
+          <div class="muted" style="font-size:12px;margin-top:2px">تعطيل الرسوم المتحركة والظلال والشفافيات لتسريع التجاوب والتمرير فورياً على الهواتف محدودة الأداء.</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="set_liteMode">
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>الرسالة الأسبوعية</h3>
+      <div class="grid2">
+        <label>رقم الواتساب (بالصيغة الدولية)
+          <input id="set_whatsappNumber" type="text" dir="ltr">
+        </label>
+        <label>نوع الواتساب
+          <select id="set_whatsappType">
+            <option value="normal">واتساب عادي</option>
+            <option value="business">واتساب أعمال</option>
+          </select>
+        </label>
+      </div>
+      <label>نص الرسالة (استخدم {time} لوقت الحصة)
+        <textarea id="set_messageTemplate" rows="5" dir="rtl"></textarea>
+      </label>
+    </div>
+
+    <div class="card">
+      <h3>ملف البيانات والنسخ الاحتياطي</h3>
+      <p class="muted">تُحفظ البيانات تلقائياً في المتصفح. ولضمان عدم ضياعها: احفظ ملف بيانات، أو صدّر نسخة (عادية أو مشفّرة بكلمة مرور).</p>
+      <div class="row-actions">
+        <button id="openFileBtn" class="btn">📂 فتح ملف بيانات</button>
+        <button id="saveFileBtn" class="btn">💾 حفظ إلى ملف</button>
+        <button id="exportBackupBtn" class="btn btn-outline">⬇️ تصدير نسخة</button>
+        <button id="importBackupBtn" class="btn btn-outline">⬆️ استيراد نسخة</button>
+        <button id="encryptExportBtn" class="btn btn-outline">🔒 تصدير مشفّر</button>
+        <button id="encryptImportBtn" class="btn btn-outline">🔓 فتح ملف مشفّر</button>
+        <button id="importLessonBtn" class="btn btn-outline">⬆️ استيراد درس (دمج)</button>
+        <button id="importArchiveBtn" class="btn btn-outline">⬆️ استيراد شهر (دمج)</button>
+        <button id="mergeAttendanceGlobalBtn" class="btn btn-outline">🔄 دمج حضور من جهاز آخر</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+        <input id="encryptImportFile" type="file" accept="application/json,.json,.enc" hidden>
+        <input id="importLessonFile" type="file" accept="application/json,.json" hidden>
+        <input id="importArchiveFile" type="file" accept="application/json,.json" hidden>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>النسخ الاحتياطي السحابي (Google Drive / Telegram)</h3>
+      <p class="muted">احفظ بياناتك في السحاب للرجوع إليها في أي وقت ومن أي جهاز وحمايتها من الضياع.</p>
+      <div class="row-actions" style="margin-bottom:12px">
+        <button id="cloudShareBtn" class="btn btn-primary">📲 مشاركة سريعة (Google Drive / تطبيقات)</button>
+      </div>
+      <div style="border-top:1px dashed var(--border);padding-top:12px;margin-top:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+          <div>
+            <div style="font-size:13px;font-weight:800;color:var(--primary)">🤖 إدارة بوتات ومحادثات تيليجرام (Telegram Bots)</div>
+            <p class="muted" style="font-size:12px;margin:2px 0 0">احفظ عدة بوتات ومحادثات بالأسماء للتبديل السريع بينها عند إرسال النسخ الاحتياطية.</p>
+          </div>
+          <button id="addTgBotBtn" class="btn btn-primary btn-sm">➕ إضافة بوت جديد</button>
+        </div>
+        <div id="tgBotsList" class="tg-bots-list"></div>
+        <input id="set_tgBotToken" type="hidden">
+        <input id="set_tgChatId" type="hidden">
+        <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
+          <button id="tgBackupBtn" class="btn btn-outline btn-sm">🚀 إرسال نسخة إلى تيليجرام الآن</button>
+          <span id="tgStatus" class="muted" style="font-size:12px;font-weight:700"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card danger-card">
+      <h3 style="color:#b91c1c">⚠️ إعادة الضبط والبدء من جديد (Reset)</h3>
+      <p class="muted">إذا نسيت كلمة سر قسم الدخل، أو أردت تصفير درس معين وتفريغ طلابه، أو البدء من الصفر تماماً، يمكنك عمل إعادة ضبط مخصصة ومحددة مع رسائل تأكيد لحماية بياناتك.</p>
+      <div class="row-actions">
+        <button id="openResetBtn" class="btn btn-danger">⚙️ خيارات إعادة الضبط والريست...</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="app-footer">
+  <span id="footerOwner"></span>
+</footer>
+
+<div id="modalOverlay" class="modal-overlay" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle"></h3>
+      <button id="modalClose" class="icon-btn" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div id="printArea"></div>
+
+<div id="toast" class="toast" hidden>
+  <div class="toast-body" id="toastBody"></div>
+  <div class="toast-actions">
+    <button id="toastDismiss" class="toast-dismiss-btn" title="إغلاق الإشعار">✕</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
