@@ -335,8 +335,14 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v48';
+const APP_VERSION = 'v49';
 const CHANGELOG = {
+  v49: [
+    'تطوير وتحديث مظهر جداول الإكسيل (Excel): استبدال تصدير CSV البسيط بنظام جداول إكسيل احترافية ملونة ومنسقة (.xls) تفتح بجودة عالية على الكمبيوتر والهاتف وتدعم اتجاه اليمين لليسار (RTL) تلقائياً مع ترويسة كحلية أنيقة وشبكة حدود واضحة',
+    'تنسيق رقم الهاتف ومنع انقسام الأرقام: الحفاظ على رقم الهاتف تحت اسم الطالب لتوفير المساحة ومقاس الطباعة، مع منعه نهائياً من الالتفاف أو الانقسام لسطرين وضبط عرضه بدقة عالية (190px) وخط مونو ثابت',
+    'شارات الحضور الملونة في الإكسيل: عرض نسب الشهور وإحصائيات الحضور في سطرين (الكسر 9/9 بالأعلى والنسبة المئوية 100% بالأسفل) مع تلوين الخلايا بألوان هادئة ذكية (أخضر للممتاز، أصفر للمتوسط، أحمر للإنذار)',
+    'ترقية شاملة لكافة تقارير الإكسيل: تطبيق التصميم الجديد المنسق على التقرير الشامل لكل الشهور، وتقرير حضور الشهر، وتقرير درجات الاختبارات، وورقة الحضور الفارغة'
+  ],
   v48: [
     'إصلاح الانتقال والتمييز التلقائي للطالب من البحث الخارجي: الانتقال المباشر لتبويب الأرشيف أو الدرس وتفاصيل الشهر فور النقر على «فتح في الأرشيف»، مع التمرير السلس وتمييز صف الطالب بوميض لوني واضح',
     'إصلاح تحديد اليوم الحالي ومطابقة حضور الحصص: منع إنشاء أي حصص وهمية فارغة عند مشاركة الحضور، ومطابقة التواريخ بتوقيت الجهاز المحلي بدقة، وعرض عدد الحاضرين في كل حصة بالقائمة',
@@ -5233,7 +5239,7 @@ function renderArchiveDetail(idx){
     +     '<button id="archRepMsgBtn" class="dropdown-item">' + appIcon('message', 14) + ' تقرير كرسالة</button>'
     +     '<button id="archRepCompBtn" class="dropdown-item">' + appIcon('chart', 14) + ' تقرير شامل (كل الشهور)</button>'
     +     '<button id="archBlankSheetBtn" class="dropdown-item">' + appIcon('file-text', 14) + ' ورقة حضور</button>'
-    +     '<button id="archExportCsvBtn" class="dropdown-item">' + appIcon('download', 14) + ' Excel (CSV)</button>'
+    +     '<button id="archExportCsvBtn" class="dropdown-item">' + appIcon('download', 14) + ' تصدير ملف Excel</button>'
     +     '<button id="archPrintPdfBtn" class="dropdown-item">' + appIcon('printer', 14) + ' PDF (A4)</button>'
     +   '</div>'
     + '</div>'
@@ -6332,7 +6338,7 @@ function showAnalytics(students, sessions, records, title, statuses){
     +   '<span>🗂️ تقسيم وترتيب حسب المجموعات في ورقة واحدة</span>'
     + '</label>'
     + '</div>'
-    + '<button class="btn btn-outline" id="analyticsCsv">' + appIcon('download', 13) + ' Excel (CSV)</button>'
+    + '<button class="btn btn-outline" id="analyticsCsv">' + appIcon('download', 13) + ' تصدير ملف Excel</button>'
     + '<button class="btn btn-outline" id="analyticsPdf">' + appIcon('printer', 13) + ' PDF (A4)</button>'
     + '<button class="btn" id="analyticsClose">إغلاق</button>';
   $('#modalBody').appendChild(actions);
@@ -6605,7 +6611,7 @@ function showComprehensiveReport(lesson, initialMode){
   openModal('📊 تقرير شامل - ' + esc(lesson.name), filterHTML + modeTabsHTML + studentFilterHTML + groupToggleHTML + '<div id="compTableWrap"></div>');
   const actions = document.createElement('div');
   actions.className = 'modal-actions';
-  actions.innerHTML = '<button class="btn btn-outline" id="compCsv">' + appIcon('download', 14) + ' Excel (CSV)</button><button class="btn btn-primary" id="compPdf">' + appIcon('printer', 14) + ' حفظ كـ PDF / طباعة A4</button><button class="btn btn-outline" id="compDownloadHtml" title="تنزيل نسخة ويب للطباعة جاهزة للمطبعة">' + appIcon('download', 14) + ' تنزيل للطباعة (للمطبعة)</button><button class="btn" id="compClose">إغلاق</button>';
+  actions.innerHTML = '<button class="btn btn-outline" id="compCsv">' + appIcon('download', 14) + ' تصدير ملف Excel</button><button class="btn btn-primary" id="compPdf">' + appIcon('printer', 14) + ' حفظ كـ PDF / طباعة A4</button><button class="btn btn-outline" id="compDownloadHtml" title="تنزيل نسخة ويب للطباعة جاهزة للمطبعة">' + appIcon('download', 14) + ' تنزيل للطباعة (للمطبعة)</button><button class="btn" id="compClose">إغلاق</button>';
   $('#modalBody').appendChild(actions);
 
   let curData = null;
@@ -6759,24 +6765,85 @@ function showComprehensiveReport(lesson, initialMode){
   $('#compClose').onclick = closeModal;
 }
 
+/* ===== 📊 محرك تصدير جداول الإكسيل المنسقة والاحترافية (.xls) (v49) ===== */
+function downloadExcelTable(tableHtml, filename, sheetName = 'تقرير'){
+  const excelDoc = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">\n'
+    + '<head>\n'
+    + '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">\n'
+    + '<!--[if gte mso 9]>\n'
+    + '<xml>\n'
+    + '<x:ExcelWorkbook>\n'
+    + '  <x:ExcelWorksheets>\n'
+    + '    <x:ExcelWorksheet>\n'
+    + '      <x:Name>' + esc(sheetName.slice(0, 31)) + '</x:Name>\n'
+    + '      <x:WorksheetOptions>\n'
+    + '        <x:DisplayRightToLeft/>\n'
+    + '        <x:DoNotDisplayGridlines>false</x:DoNotDisplayGridlines>\n'
+    + '      </x:WorksheetOptions>\n'
+    + '    </x:ExcelWorksheet>\n'
+    + '  </x:ExcelWorksheets>\n'
+    + '</x:ExcelWorkbook>\n'
+    + '</xml>\n'
+    + '<![endif]-->\n'
+    + '<style>\n'
+    + '  body { font-family: Tahoma, Arial, sans-serif; direction: rtl; margin: 10px; }\n'
+    + '  table { border-collapse: collapse; direction: rtl; width: 100%; font-family: Tahoma, Arial, sans-serif; margin-top: 10px; }\n'
+    + '  th { background-color: #2E3A87; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; padding: 10px 8px; border: 1px solid #1e2440; white-space: nowrap; }\n'
+    + '  th.ord-th { background-color: #1e2558; color: #fbbf24; width: 40px; }\n'
+    + '  th.name-th { width: 190px; text-align: right; }\n'
+    + '  td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 10pt; vertical-align: middle; text-align: center; }\n'
+    + '  td.ord-td { background-color: #f8fafc; font-weight: bold; color: #475569; width: 40px; }\n'
+    + '  td.name-td { text-align: right; width: 190px; }\n'
+    + '  .st-name { font-weight: bold; color: #1e293b; font-size: 10.5pt; display: block; }\n'
+    + '  .st-phone { font-size: 8.5pt; color: #64748b; direction: ltr; font-family: Consolas, monospace; mso-number-format: "\\@"; display: block; white-space: nowrap; margin-top: 3px; }\n'
+    + '  .fraction { font-size: 10pt; font-weight: bold; color: #1e293b; }\n'
+    + '  .pill-excellent { background-color: #dcfce7; color: #166534; font-weight: bold; }\n'
+    + '  .pill-medium { background-color: #fef9c3; color: #854d0e; font-weight: bold; }\n'
+    + '  .pill-warning { background-color: #fee2e2; color: #991b1b; font-weight: bold; }\n'
+    + '  .pill-badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 9pt; }\n'
+    + '  .grp-row { background-color: #f1f5f9; color: #1e293b; font-weight: bold; text-align: right; font-size: 11pt; padding: 8px 12px; border-top: 2px solid #cbd5e1; }\n'
+    + '  .title-header { font-size: 15pt; font-weight: bold; color: #2E3A87; text-align: center; padding: 12px; border: none; }\n'
+    + '  .sub-header { font-size: 11pt; color: #64748b; text-align: center; padding: 4px; border: none; }\n'
+    + '  tr:nth-child(even) td { background-color: #f8fafc; }\n'
+    + '  tr:nth-child(even) td.pill-excellent { background-color: #dcfce7; }\n'
+    + '  tr:nth-child(even) td.pill-medium { background-color: #fef9c3; }\n'
+    + '  tr:nth-child(even) td.pill-warning { background-color: #fee2e2; }\n'
+    + '</style>\n'
+    + '</head>\n'
+    + '<body dir="rtl">\n'
+    + tableHtml + '\n'
+    + '</body>\n'
+    + '</html>';
+
+  const blob = new Blob(['\uFEFF' + excelDoc], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  downloadBlob(blob, filename.endsWith('.xls') ? filename : (filename + '.xls'));
+}
+
 function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
   const compMode = mode || 'attendance';
   const { months, rows } = data;
-  const lines = [];
-  const head = ['م', 'اسم الطالب (الرقم تحته)'];
-  if(groupByGroups) head.push('المجموعة');
-  
+  const safe = (lesson.name || 'درس').replace(/[^\w\u0600-\u06FF ]/g, '');
+  const modeSuffix = compMode === 'exams' ? '_اختبارات' : (compMode === 'combined' ? '_مدمج' : '_حضور');
+  const modeTitle = compMode === 'exams' ? 'درجات ومتوسط الاختبارات' : (compMode === 'combined' ? 'نسب الحضور ودرجات الاختبارات (مدمج)' : 'نسب الحضور');
+
+  let tableHtml = '<table dir="rtl"><thead>';
+  tableHtml += '<tr><td colspan="' + (2 + (groupByGroups ? 1 : 0) + months.length + 1) + '" class="title-header">' + esc(APP_NAME) + '</td></tr>';
+  tableHtml += '<tr><td colspan="' + (2 + (groupByGroups ? 1 : 0) + months.length + 1) + '" class="sub-header">تقرير شامل — ' + esc(lesson.name) + ' — ' + modeTitle + ' عبر ' + months.length + ' شهر' + (data.range && (data.range.from || data.range.to) ? ' (من ' + (data.range.from || 'البداية') + ' إلى ' + (data.range.to || 'الآن') + ')' : '') + '</td></tr>';
+
+  tableHtml += '<tr><th class="ord-th">م</th><th class="name-th">اسم الطالب</th>';
+  if(groupByGroups) tableHtml += '<th>المجموعة</th>';
+
   if(compMode === 'attendance'){
-    months.forEach(a => head.push('شهر ' + a.monthNumber + '/' + a.year));
-    head.push('النسبة الكلية %');
+    months.forEach(a => tableHtml += '<th>شهر ' + a.monthNumber + '/' + a.year + '</th>');
+    tableHtml += '<th>النسبة الكلية %</th>';
   } else if(compMode === 'exams'){
-    months.forEach(a => head.push('اختبارات ' + a.monthNumber + '/' + a.year));
-    head.push('متوسط الاختبارات الكلي %');
+    months.forEach(a => tableHtml += '<th>اختبارات ' + a.monthNumber + '/' + a.year + '</th>');
+    tableHtml += '<th>متوسط الاختبارات %</th>';
   } else {
-    months.forEach(a => head.push('شهر ' + a.monthNumber + '/' + a.year + ' (حضور / اختبارات)'));
-    head.push('الإجمالي (حضور % / اختبارات %)');
+    months.forEach(a => tableHtml += '<th>شهر ' + a.monthNumber + '/' + a.year + '<br>(حضور / اختبارات)</th>');
+    tableHtml += '<th>الإجمالي الكلي</th>';
   }
-  lines.push(head.join(','));
+  tableHtml += '</tr></thead><tbody>';
 
   let groupsToIterate = [];
   if(groupByGroups && Array.isArray(lesson.groups) && lesson.groups.length > 0){
@@ -6793,36 +6860,49 @@ function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
   groupsToIterate.forEach(sec => {
     if(sec.list.length === 0) return;
     if(groupByGroups && sec.name){
-      lines.push('"-- [مجموعة: ' + sec.name.replace(/"/g,'""') + ' (' + sec.list.length + ' طالب)] --"');
+      tableHtml += '<tr><td colspan="' + (2 + (groupByGroups ? 1 : 0) + months.length + 1) + '" class="grp-row">👥 مجموعة: ' + esc(sec.name) + ' (' + sec.list.length + ' طالب)</td></tr>';
     }
     sec.list.forEach((r) => {
       globalOrderIdx++;
-      const row = [globalOrderIdx, '"' + String(r.st.name).replace(/"/g,'""') + '\n' + String(localPhone(r.st.phone)).replace(/"/g,'""') + '"'];
-      if(groupByGroups) row.push('"' + String(sec.name || '-').replace(/"/g,'""') + '"');
+      tableHtml += '<tr><td class="ord-td">' + globalOrderIdx + '</td>';
+      tableHtml += '<td class="name-td"><span class="st-name">' + esc(r.st.name) + '</span><span class="st-phone">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      if(groupByGroups) tableHtml += '<td>' + esc(sec.name || '-') + '</td>';
+
       if(compMode === 'attendance'){
-        r.per.forEach(p => row.push('"' + p.done + '/' + p.total + ' (' + p.pct + '%)"'));
-        row.push('"' + r.pct + '%"');
+        r.per.forEach(p => {
+          const pillClass = p.pct >= 90 ? 'pill-excellent' : (p.pct >= 50 ? 'pill-medium' : 'pill-warning');
+          tableHtml += '<td class="' + pillClass + '"><div class="fraction">' + p.done + '/' + p.total + '</div><div class="pill-badge">' + p.pct + '%</div></td>';
+        });
+        const totClass = r.pct >= 90 ? 'pill-excellent' : (r.pct >= 50 ? 'pill-medium' : 'pill-warning');
+        tableHtml += '<td class="' + totClass + '"><span class="fraction">' + r.pct + '%</span></td>';
       } else if(compMode === 'exams'){
         r.per.forEach(p => {
-          if(p.isHiddenFromExams) row.push('"🚫 مستبعد"');
-          else if(p.examAvgPct !== null) row.push('"' + p.examAvgPct + '%\n(' + p.examCount + ' اختبار)"');
-          else row.push('"-"');
+          if(p.isHiddenFromExams){
+            tableHtml += '<td style="color:#dc2626;font-weight:bold">🚫 مستبعد</td>';
+          } else if(p.examAvgPct !== null){
+            const exPill = p.examAvgPct >= 50 ? 'pill-excellent' : 'pill-warning';
+            tableHtml += '<td class="' + exPill + '"><div class="fraction">' + p.examAvgPct + '%</div><div style="font-size:8.5pt;color:#64748b">(' + p.examCount + ' اختبار)</div></td>';
+          } else {
+            tableHtml += '<td style="color:#94a3b8">-</td>';
+          }
         });
-        row.push('"' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '"');
+        const totExClass = (r.totExamPct !== null && r.totExamPct >= 50) ? 'pill-excellent' : (r.totExamPct !== null ? 'pill-warning' : '');
+        tableHtml += '<td class="' + totExClass + '"><span class="fraction">' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '</span></td>';
       } else {
         r.per.forEach(p => {
-          const exStr = p.isHiddenFromExams ? 'مستبعد' : (p.examAvgPct !== null ? p.examAvgPct + '%' : '-');
-          row.push('"حضور: ' + p.done + ' من ' + p.total + ' (' + p.pct + '%)\nاختبارات: ' + exStr + '"');
+          const exStr = p.isHiddenFromExams ? '🚫 مستبعد' : (p.examAvgPct !== null ? p.examAvgPct + '%' : '-');
+          const attPill = p.pct >= 90 ? 'pill-excellent' : (p.pct >= 50 ? 'pill-medium' : 'pill-warning');
+          tableHtml += '<td class="' + attPill + '"><div class="fraction">ح: ' + p.done + '/' + p.total + ' (' + p.pct + '%)</div><div style="font-size:8.5pt">اخت: ' + exStr + '</div></td>';
         });
-        row.push('"حضور: ' + r.pct + '%\nاختبارات: ' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '"');
+        const totClass = r.pct >= 90 ? 'pill-excellent' : (r.pct >= 50 ? 'pill-medium' : 'pill-warning');
+        tableHtml += '<td class="' + totClass + '"><div class="fraction">ح: ' + r.pct + '%</div><div style="font-size:8.5pt">اخت: ' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '</div></td>';
       }
-      lines.push(row.join(','));
+      tableHtml += '</tr>';
     });
   });
 
-  const safe = (lesson.name || 'درس').replace(/[^\w\u0600-\u06FF ]/g, '');
-  const modeSuffix = compMode === 'exams' ? '_اختبارات' : (compMode === 'combined' ? '_مدمج' : '_حضور');
-  downloadBlob('\uFEFF' + lines.join('\r\n'), 'تقرير_شامل_' + safe + modeSuffix + '_' + new Date().toISOString().slice(0,10) + '.csv', 'text/csv;charset=utf-8');
+  tableHtml += '</tbody></table>';
+  downloadExcelTable(tableHtml, 'تقرير_شامل_' + safe + modeSuffix + '_' + todayStr(), 'التقرير الشامل');
 }
 
 function ordColClass(count){
@@ -7042,69 +7122,63 @@ function exportExamsCSV(lesson, groupMode){
     groupsToIterate = [{ name: '', list: activeStudents }];
   }
 
-  const lines = [];
-  const head = ['م', 'اسم الطالب (الرقم تحته)'];
-  if(isGrouped) head.push('المجموعة');
-  exams.forEach(ex => head.push(ex.name + ' (من ' + ex.maxScore + ')'));
-  head.push('إجمالي المجموع (المتوسط %)');
-  head.push('ملاحظات الاختبارات');
-  lines.push(head.join(','));
+  const safe = (lesson.name || 'درس').replace(/[^\w\u0600-\u06FF ]/g, '');
+  const totalCols = 2 + (isGrouped ? 1 : 0) + exams.length + 1 + 1;
+  let tableHtml = '<table dir="rtl"><thead>';
+  tableHtml += '<tr><td colspan="' + totalCols + '" class="title-header">' + esc(APP_NAME) + '</td></tr>';
+  tableHtml += '<tr><td colspan="' + totalCols + '" class="sub-header">تقرير درجات الاختبارات — ' + esc(lesson.name) + (groupSuffix ? ' (' + esc(groupSuffix.replace(/_/g, ' ')) + ')' : '') + '</td></tr>';
+
+  tableHtml += '<tr><th class="ord-th">م</th><th class="name-th">اسم الطالب</th>';
+  if(isGrouped) tableHtml += '<th>المجموعة</th>';
+  exams.forEach(ex => tableHtml += '<th>' + esc(ex.name) + '<br><span style="font-size:8.5pt">(من ' + ex.maxScore + ')</span></th>');
+  tableHtml += '<th>المتوسط الكلي %</th><th>ملاحظات الاختبارات</th></tr></thead><tbody>';
 
   let globalExIdx = 0;
   groupsToIterate.forEach(sec => {
     if(sec.list.length === 0) return;
     if(isGrouped && sec.name){
-      lines.push('"-- [مجموعة: ' + sec.name.replace(/"/g,'""') + ' (' + sec.list.length + ' طالب)] --"');
+      tableHtml += '<tr><td colspan="' + totalCols + '" class="grp-row">👥 مجموعة: ' + esc(sec.name) + ' (' + sec.list.length + ' طالب)</td></tr>';
     }
     sec.list.forEach((st) => {
       globalExIdx++;
       const studentScores = (lesson.examScores && lesson.examScores[st.id]) || {};
       const exclusions = (lesson.examExclusions && lesson.examExclusions[st.id]) || {};
-      const notes = (lesson.examNotes && lesson.examNotes[st.id]) || {};
 
-      const row = [globalExIdx, '"' + String(st.name).replace(/"/g,'""') + '\n' + String(localPhone(st.phone)).replace(/"/g,'""') + '"'];
-      if(isGrouped) row.push('"' + String(sec.name || '-').replace(/"/g,'""') + '"');
-      let totalScoreSum = 0, totalMaxSum = 0, totalPct = 0, count = 0;
-      const studentNotes = [];
+      tableHtml += '<tr><td class="ord-td">' + globalExIdx + '</td>';
+      tableHtml += '<td class="name-td"><span class="st-name">' + esc(st.name) + '</span><span class="st-phone">' + esc(localPhone(st.phone)) + '</span></td>';
+      if(isGrouped) tableHtml += '<td>' + esc(sec.name || '-') + '</td>';
+
+      let sumPct = 0;
+      let countExams = 0;
 
       exams.forEach(ex => {
-        const isExcluded = !!exclusions[ex.id];
-        const noteText = notes[ex.id] || '';
-        const scoreVal = studentScores[ex.id];
-
-        if(noteText) studentNotes.push(ex.name + ': ' + noteText);
-
-        if(isExcluded){
-          row.push('"🚫 لم يدخل الاختبار"');
-        } else if(scoreVal !== undefined && scoreVal !== '' && !isNaN(Number(scoreVal))){
-          const sNum = Number(scoreVal);
-          const pct = ex.maxScore > 0 ? Math.round((sNum / ex.maxScore) * 100) : 0;
+        if(exclusions[ex.id]){
+          tableHtml += '<td style="color:#dc2626;font-weight:bold">🚫 مستبعد</td>';
+        } else if(studentScores[ex.id] !== undefined && studentScores[ex.id] !== null && studentScores[ex.id] !== ''){
+          const sc = Number(studentScores[ex.id]);
+          const pct = ex.maxScore > 0 ? Math.round((sc / ex.maxScore) * 100) : 0;
           if(ex.maxScore > 0){
-            totalScoreSum += sNum;
-            totalMaxSum += ex.maxScore;
-            totalPct += pct;
-            count++;
+            sumPct += pct;
+            countExams++;
           }
-          row.push('"' + sNum + ' من ' + ex.maxScore + ' (' + pct + '%)' + (noteText ? '\n[ملاحظة: ' + noteText + ']' : '') + '"');
+          const scoreClass = pct >= 50 ? 'pill-excellent' : 'pill-warning';
+          tableHtml += '<td class="' + scoreClass + '"><div class="fraction">' + sc + '/' + ex.maxScore + '</div><div class="pill-badge">' + pct + '%</div></td>';
         } else {
-          row.push('"-"');
+          tableHtml += '<td style="color:#94a3b8">-</td>';
         }
       });
 
-      if(count > 0){
-        const avgPct = Math.round(totalPct / count);
-        row.push('"' + totalScoreSum + ' من ' + totalMaxSum + ' (' + avgPct + '%)"');
-      } else {
-        row.push('"-"');
-      }
+      const avgPct = countExams > 0 ? Math.round(sumPct / countExams) : null;
+      const totClass = (avgPct !== null && avgPct >= 50) ? 'pill-excellent' : (avgPct !== null ? 'pill-warning' : '');
+      tableHtml += '<td class="' + totClass + '"><span class="fraction">' + (avgPct !== null ? avgPct + '%' : '-') + '</span></td>';
 
-      row.push('"' + String(studentNotes.join(' | ') || '-').replace(/"/g,'""') + '"');
-      lines.push(row.join(','));
+      const examNote = (lesson.examNotes && lesson.examNotes[st.id]) || '';
+      tableHtml += '<td>' + esc(examNote) + '</td></tr>';
     });
   });
 
-  const safe = (lesson.name || 'درس').replace(/[^\w\u0600-\u06FF ]/g, '');
-  downloadBlob('\uFEFF' + lines.join('\r\n'), 'درجات_اختبارات_' + safe + '_شهر_' + lesson.monthNumber + '_' + lesson.year + groupSuffix + '.csv', 'text/csv;charset=utf-8');
+  tableHtml += '</tbody></table>';
+  downloadExcelTable(tableHtml, 'تقرير_اختبارات_' + safe + groupSuffix + '_' + todayStr(), 'درجات الاختبارات');
 }
 
 function printExamsReport(lesson, groupMode){
@@ -7303,6 +7377,7 @@ function exportCSV(students, sessions, records, title, statuses, groupByGroups){
   const stList = statuses || state.settings.statuses;
   const curL = curLesson();
   const groups = (curL && curL.groups) ? curL.groups : [];
+  const safe = (title || 'حضور').replace(/[^\w\u0600-\u06FF ]/g, '');
 
   let groupsToIterate = [];
   if(groupByGroups && groups.length > 0){
@@ -7315,45 +7390,56 @@ function exportCSV(students, sessions, records, title, statuses, groupByGroups){
     groupsToIterate = [{ name: '', list: students }];
   }
 
-  const lines = [];
-  let head = ['م', 'اسم الطالب (الرقم تحته)'];
-  if(groupByGroups) head.push('المجموعة');
-  sd.customFields.forEach(f => head.push(f.label));
-  sessions.forEach(s => head.push(s.label + (s.dateLabel ? ' ('+s.dateLabel+')' : '') + (s.event ? ' ['+s.event+']' : '')));
-  head.push(sd.notesLabel);
-  stList.forEach(s => head.push(s.label));
-  head.push('نسبة الحضور %');
-  lines.push(head.join(','));
+  const totalCols = 2 + (groupByGroups ? 1 : 0) + sd.customFields.length + sessions.length + 1 + stList.length + 1;
+  let tableHtml = '<table dir="rtl"><thead>';
+  tableHtml += '<tr><td colspan="' + totalCols + '" class="title-header">' + esc(APP_NAME) + '</td></tr>';
+  tableHtml += '<tr><td colspan="' + totalCols + '" class="sub-header">تقرير الحضور والغياب — ' + esc(title) + (groupByGroups ? ' (مقسم بالمجموعات)' : '') + '</td></tr>';
+
+  tableHtml += '<tr><th class="ord-th">م</th><th class="name-th">' + esc(sd.studentLabel || 'اسم الطالب') + '</th>';
+  if(groupByGroups) tableHtml += '<th>المجموعة</th>';
+  sd.customFields.forEach(f => tableHtml += '<th>' + esc(f.label) + '</th>');
+  sessions.forEach(s => tableHtml += '<th>' + esc(s.label) + (s.dateLabel ? '<br><span style="font-size:8.5pt">' + esc(s.dateLabel) + '</span>' : '') + (s.event ? '<br><span style="font-size:7.5pt;color:#fbbf24">[' + esc(s.event) + ']</span>' : '') + '</th>');
+  tableHtml += '<th>' + esc(sd.notesLabel || 'ملاحظات') + '</th>';
+  stList.forEach(s => tableHtml += '<th>' + esc(s.label) + '</th>');
+  tableHtml += '<th>نسبة الحضور %</th></tr></thead><tbody>';
 
   let globalIdx = 0;
   groupsToIterate.forEach(sec => {
     if(sec.list.length === 0) return;
     if(groupByGroups && sec.name){
-      lines.push('"-- [مجموعة: ' + sec.name.replace(/"/g,'""') + ' (' + sec.list.length + ' طالب)] --"');
+      tableHtml += '<tr><td colspan="' + totalCols + '" class="grp-row">👥 مجموعة: ' + esc(sec.name) + ' (' + sec.list.length + ' طالب)</td></tr>';
     }
     const rows = computeStats(sec.list, sessions, records, statuses);
     rows.forEach((r) => {
       globalIdx++;
-      const row = [globalIdx, '"' + String(r.st.name).replace(/"/g,'""') + '\n' + String(localPhone(r.st.phone)).replace(/"/g,'""') + '"'];
-      if(groupByGroups) row.push('"' + String(sec.name || '-').replace(/"/g,'""') + '"');
-      sd.customFields.forEach(f => row.push('"' + String((r.st.fields && r.st.fields[f.id]) || '').replace(/"/g,'""') + '"'));
+      tableHtml += '<tr><td class="ord-td">' + globalIdx + '</td>';
+      tableHtml += '<td class="name-td"><span class="st-name">' + esc(r.st.name) + '</span><span class="st-phone">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      if(groupByGroups) tableHtml += '<td>' + esc(sec.name || '-') + '</td>';
+      sd.customFields.forEach(f => tableHtml += '<td>' + esc((r.st.fields && r.st.fields[f.id]) || '') + '</td>');
+
       sessions.forEach(s => {
         const rec = (records[r.st.id] && records[r.st.id][s.id]) || {};
-        const lbl = rec.status ? (stList.find(x=>x.id===rec.status)||{}).label || '' : '';
-        const cell = lbl + (rec.note ? ' (' + rec.note + ')' : '');
-        row.push('"' + String(cell).replace(/"/g,'""') + '"');
+        const stObj = rec.status ? stList.find(x => x.id === rec.status) : null;
+        const lbl = stObj ? stObj.label : '-';
+        let cellClass = '';
+        if(isPresentStatus(rec.status, stList)) cellClass = 'pill-excellent';
+        else if(isApologyStatus(rec.status, stList)) cellClass = 'pill-medium';
+        else if(isAbsentStatus(rec.status, stList)) cellClass = 'pill-warning';
+
+        tableHtml += '<td class="' + cellClass + '"><div class="fraction">' + esc(lbl) + '</div>' + (rec.note ? '<div style="font-size:8pt;color:#b45309">' + esc(rec.note) + '</div>' : '') + '</td>';
       });
+
       const note = (records[r.st.id] && records[r.st.id]['__note__']) || '';
-      row.push('"' + String(note).replace(/"/g,'""') + '"');
-      stList.forEach(s => row.push(r.counts[s.id]||0));
-      row.push(r.pct);
-      lines.push(row.join(','));
+      tableHtml += '<td>' + esc(note) + '</td>';
+      stList.forEach(s => tableHtml += '<td><b>' + (r.counts[s.id] || 0) + '</b></td>');
+
+      const totClass = r.pct >= 90 ? 'pill-excellent' : (r.pct >= 50 ? 'pill-medium' : 'pill-warning');
+      tableHtml += '<td class="' + totClass + '"><span class="fraction">' + r.pct + '%</span></td></tr>';
     });
   });
 
-  const csv = '\uFEFF' + lines.join('\r\n');
-  const safe = (title||'حضور').replace(/[^\w\u0600-\u06FF ]/g,'');
-  downloadBlob(csv, 'تقرير_' + safe + (groupByGroups ? '_مقسم_بالمجموعات' : '') + '.csv', 'text/csv;charset=utf-8');
+  tableHtml += '</tbody></table>';
+  downloadExcelTable(tableHtml, 'تقرير_' + safe + (groupByGroups ? '_مقسم_بالمجموعات' : '') + '_' + todayStr(), 'حضور الشهر');
 }
 
 /* ---------- طباعة A4 ---------- */
@@ -7546,34 +7632,26 @@ function exportBlankSheetExcel(lesson){
   const monthTitle = buildMonthTitle(lesson.monthNumber);
   const yearLabel = lesson.year || '';
   const title = lesson.name + ' - ' + monthTitle + (yearLabel ? ' ' + yearLabel : '');
+  const safe = (title || 'حضور').replace(/[^\w\u0600-\u06FF ]/g, '');
 
-  const lines = [];
-  /* صف العنوان */
   const totalCols = 2 + sessions.length + 1;
-  lines.push('"' + title + '",'.repeat(totalCols - 1) + '""');
-  lines.push('');
+  let tableHtml = '<table dir="rtl"><thead>';
+  tableHtml += '<tr><td colspan="' + totalCols + '" class="title-header">' + esc(APP_NAME) + '</td></tr>';
+  tableHtml += '<tr><td colspan="' + totalCols + '" class="sub-header">ورقة حضور فارغة — ' + esc(title) + '</td></tr>';
 
-  /* رأس الجدول */
-  let head = ['م', 'اسم الطالب'];
-  sessions.forEach(s => {
-    let col = s.label;
-    if(s.dateLabel) col += ' (' + s.dateLabel + ')';
-    if(s.event) col += ' [' + s.event + ']';
-    head.push(col);
-  });
-  head.push(sd.notesLabel);
-  lines.push(head.join(','));
+  tableHtml += '<tr><th class="ord-th">م</th><th class="name-th">اسم الطالب</th>';
+  sessions.forEach(s => tableHtml += '<th>' + esc(s.label) + (s.dateLabel ? '<br><span style="font-size:8.5pt">' + esc(s.dateLabel) + '</span>' : '') + (s.event ? '<br><span style="font-size:7.5pt;color:#fbbf24">[' + esc(s.event) + ']</span>' : '') + '</th>');
+  tableHtml += '<th>' + esc(sd.notesLabel || 'ملاحظات') + '</th></tr></thead><tbody>';
 
-  /* صفوف الطلاب - الحضور فارغ */
   students.forEach((st, i) => {
-    const row = [i + 1, '"' + String(st.name).replace(/"/g,'""') + '\n' + String(localPhone(st.phone || '')).replace(/"/g,'""') + '"'];
-    sessions.forEach(() => row.push(''));
-    row.push('');
-    lines.push(row.join(','));
+    tableHtml += '<tr><td class="ord-td">' + (i + 1) + '</td>';
+    tableHtml += '<td class="name-td"><span class="st-name">' + esc(st.name) + '</span><span class="st-phone">' + esc(localPhone(st.phone || '')) + '</span></td>';
+    sessions.forEach(() => tableHtml += '<td style="background:#ffffff;height:28px"></td>');
+    tableHtml += '<td style="background:#ffffff"></td></tr>';
   });
 
-  const csv = '\uFEFF' + lines.join('\r\n');
-  downloadBlob(csv, 'ورقة_حضور_' + title.replace(/[^\w\u0600-\u06FF ]/g,'') + '.csv', 'text/csv;charset=utf-8');
+  tableHtml += '</tbody></table>';
+  downloadExcelTable(tableHtml, 'ورقة_حضور_فارغة_' + safe + '_' + todayStr(), 'ورقة الحضور');
 }
 
 function buildReportHTML(students, sessions, records, rows, title, statuses, groupByGroups){
