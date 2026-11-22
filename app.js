@@ -335,8 +335,13 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v49';
+const APP_VERSION = 'v50';
 const CHANGELOG = {
+  v50: [
+    'إصلاح التفسير التلقائي لكسور الحضور في الإكسيل (Excel): منع برنامج الإكسيل نهائياً من تحويل كسور الحضور (مثل 9/9 أو 7/9) إلى تواريخ إنجليزية (مثل Sep-9 أو Jul-9) بإلزام التنسيق النصي الصارم mso-number-format وعرض الأرقام بوضوح تام ودون تشويه',
+    'تفريغ خانات الطلاب غير الحاضرين في تقرير الشهور: جعل خلايا الشهور فارغة تماماً للطالب الذي لم يحضر أو لم يكن مسجلاً في ذلك الشهر، بدلاً من عرض نسب صفرية أو شارات إنذار مضللة',
+    'دقة احتساب النسبة الإجمالية في التقرير الشامل: قصر احتساب إجمالي الحصص على الشهور التي انتظم فيها الطالب فعلياً لمنع تأثر معدله العام بالشهور السابقة لانضمامه'
+  ],
   v49: [
     'تطوير وتحديث مظهر جداول الإكسيل (Excel): استبدال تصدير CSV البسيط بنظام جداول إكسيل احترافية ملونة ومنسقة (.xls) تفتح بجودة عالية على الكمبيوتر والهاتف وتدعم اتجاه اليمين لليسار (RTL) تلقائياً مع ترويسة كحلية أنيقة وشبكة حدود واضحة',
     'تنسيق رقم الهاتف ومنع انقسام الأرقام: الحفاظ على رقم الهاتف تحت اسم الطالب لتوفير المساحة ومقاس الطباعة، مع منعه نهائياً من الالتفاف أو الانقسام لسطرين وضبط عرضه بدقة عالية (190px) وخط مونو ثابت',
@@ -6494,13 +6499,22 @@ function comprehensiveData(lesson, fromDate, toDate){
 
     const per = months.map(m => {
       // 1. Attendance stats
+      const inMonth = (m.students || []).some(s => s.id === st.id);
       const recs = (m.records && m.records[st.id]) || {};
       const ps = pastSessions(m.sessions);
       const mEff = m.eff || effectiveStatuses(lesson);
       let done = 0;
-      ps.forEach(s => { if(recs[s.id] && isPresentStatus(recs[s.id].status, mEff)) done++; });
+      let hasAnyStatus = false;
+      ps.forEach(s => {
+        if(recs[s.id] && recs[s.id].status){
+          hasAnyStatus = true;
+          if(isPresentStatus(recs[s.id].status, mEff)) done++;
+        }
+      });
       const total = ps.length;
       const pct = total ? Math.round(done / total * 100) : 0;
+      const attendedMonth = (done > 0);
+      const enrolledInMonth = inMonth || hasAnyStatus;
 
       // 2. Exam stats for this month
       let mExamPctSum = 0;
@@ -6527,13 +6541,15 @@ function comprehensiveData(lesson, fromDate, toDate){
         done: done,
         total: total,
         pct: pct,
+        attendedMonth: attendedMonth,
+        enrolledInMonth: enrolledInMonth,
         examAvgPct: examAvgPct,
         examCount: mExamCount,
         isHiddenFromExams: isHidden
       };
     });
 
-    const tot = per.reduce((acc,p) => ({ done: acc.done + p.done, total: acc.total + p.total }), { done:0, total:0 });
+    const tot = per.reduce((acc,p) => ({ done: acc.done + p.done, total: acc.total + (p.enrolledInMonth ? p.total : 0) }), { done:0, total:0 });
     const pct = tot.total ? Math.round(tot.done / tot.total * 100) : 0;
     const totExamPct = totalExamCount > 0 ? Math.round(totalExamPctSum / totalExamCount) : null;
 
@@ -6647,10 +6663,14 @@ function showComprehensiveReport(lesson, initialMode){
       rows.forEach(r => {
         t += '<tr><td class="sticky-col"><span class="comp-st-name">' + esc(r.st.name) + '</span><span class="comp-st-phone">' + esc(localPhone(r.st.phone)) + '</span></td>';
         r.per.forEach(p => {
-          const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
-          const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
-          const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
-          t += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:6px;padding:3px 6px;min-width:40px;text-align:center"><div style="font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + '/' + p.total + '</div><div style="font-size:9.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+          if(!p.attendedMonth){
+            t += '<td></td>';
+          } else {
+            const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
+            const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
+            const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
+            t += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:6px;padding:3px 6px;min-width:40px;text-align:center"><div style="font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + ' / ' + p.total + '</div><div style="font-size:9.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+          }
         });
         const totBg = r.pct >= 90 ? '#dcfce7' : (r.pct >= 50 ? '#fef9c3' : '#fee2e2');
         const totClr = r.pct >= 90 ? '#166534' : (r.pct >= 50 ? '#854d0e' : '#991b1b');
@@ -6678,13 +6698,18 @@ function showComprehensiveReport(lesson, initialMode){
       rows.forEach(r => {
         t += '<tr><td class="sticky-col"><span class="comp-st-name">' + esc(r.st.name) + '</span><span class="comp-st-phone">' + esc(localPhone(r.st.phone)) + '</span></td>';
         r.per.forEach(p => {
-          const exText = p.isHiddenFromExams ? '<span class="muted" style="font-size:10px">🚫 مستبعد</span>' : (p.examAvgPct !== null ? '<b style="color:' + (p.examAvgPct >= 50 ? '#15803d' : '#b91c1c') + '">' + p.examAvgPct + '%</b>' : '<span class="muted">-</span>');
-          t += '<td>'
-            + '<div class="comp-combined-cell">'
-            +   '<span class="comp-comb-att"><span class="comp-count">' + p.done + '/' + p.total + '</span><b>' + p.pct + '%</b></span>'
-            +   '<span class="comp-comb-exam">' + exText + '</span>'
-            + '</div>'
-            + '</td>';
+          if(!p.attendedMonth && p.examAvgPct === null && !p.isHiddenFromExams){
+            t += '<td></td>';
+          } else {
+            const exText = p.isHiddenFromExams ? '<span class="muted" style="font-size:10px">🚫 مستبعد</span>' : (p.examAvgPct !== null ? '<b style="color:' + (p.examAvgPct >= 50 ? '#15803d' : '#b91c1c') + '">' + p.examAvgPct + '%</b>' : '<span class="muted">-</span>');
+            const attText = p.attendedMonth ? '<span class="comp-count">' + p.done + ' / ' + p.total + '</span><b>' + p.pct + '%</b>' : '<span class="muted">-</span>';
+            t += '<td>'
+              + '<div class="comp-combined-cell">'
+              +   '<span class="comp-comb-att">' + attText + '</span>'
+              +   '<span class="comp-comb-exam">' + exText + '</span>'
+              + '</div>'
+              + '</td>';
+          }
         });
         const combExamText = r.totExamPct !== null ? (r.totExamPct >= 50 ? '#15803d' : '#b91c1c') : 'var(--muted)';
         t += '<td>'
@@ -6791,12 +6816,12 @@ function downloadExcelTable(tableHtml, filename, sheetName = 'تقرير'){
     + '  th { background-color: #2E3A87; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; padding: 10px 8px; border: 1px solid #1e2440; white-space: nowrap; }\n'
     + '  th.ord-th { background-color: #1e2558; color: #fbbf24; width: 40px; }\n'
     + '  th.name-th { width: 190px; text-align: right; }\n'
-    + '  td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 10pt; vertical-align: middle; text-align: center; }\n'
+    + '  td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 10pt; vertical-align: middle; text-align: center; mso-number-format: "\\@"; }\n'
     + '  td.ord-td { background-color: #f8fafc; font-weight: bold; color: #475569; width: 40px; }\n'
     + '  td.name-td { text-align: right; width: 190px; }\n'
     + '  .st-name { font-weight: bold; color: #1e293b; font-size: 10.5pt; display: block; }\n'
     + '  .st-phone { font-size: 8.5pt; color: #64748b; direction: ltr; font-family: Consolas, monospace; mso-number-format: "\\@"; display: block; white-space: nowrap; margin-top: 3px; }\n'
-    + '  .fraction { font-size: 10pt; font-weight: bold; color: #1e293b; }\n'
+    + '  .fraction { font-size: 10pt; font-weight: bold; color: #1e293b; mso-number-format: "\\@"; }\n'
     + '  .pill-excellent { background-color: #dcfce7; color: #166534; font-weight: bold; }\n'
     + '  .pill-medium { background-color: #fef9c3; color: #854d0e; font-weight: bold; }\n'
     + '  .pill-warning { background-color: #fee2e2; color: #991b1b; font-weight: bold; }\n'
@@ -6870,32 +6895,41 @@ function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
 
       if(compMode === 'attendance'){
         r.per.forEach(p => {
-          const pillClass = p.pct >= 90 ? 'pill-excellent' : (p.pct >= 50 ? 'pill-medium' : 'pill-warning');
-          tableHtml += '<td class="' + pillClass + '"><div class="fraction">' + p.done + '/' + p.total + '</div><div class="pill-badge">' + p.pct + '%</div></td>';
+          if(!p.attendedMonth){
+            tableHtml += '<td style="background:#ffffff;mso-number-format:\'\\@\'"></td>';
+          } else {
+            const pillClass = p.pct >= 90 ? 'pill-excellent' : (p.pct >= 50 ? 'pill-medium' : 'pill-warning');
+            tableHtml += '<td class="' + pillClass + '" style="mso-number-format:\'\\@\'"><div class="fraction" style="mso-number-format:\'\\@\'">' + p.done + ' / ' + p.total + '</div><div class="pill-badge">' + p.pct + '%</div></td>';
+          }
         });
         const totClass = r.pct >= 90 ? 'pill-excellent' : (r.pct >= 50 ? 'pill-medium' : 'pill-warning');
-        tableHtml += '<td class="' + totClass + '"><span class="fraction">' + r.pct + '%</span></td>';
+        tableHtml += '<td class="' + totClass + '" style="mso-number-format:\'\\@\'"><span class="fraction">' + r.pct + '%</span></td>';
       } else if(compMode === 'exams'){
         r.per.forEach(p => {
           if(p.isHiddenFromExams){
-            tableHtml += '<td style="color:#dc2626;font-weight:bold">🚫 مستبعد</td>';
+            tableHtml += '<td style="color:#dc2626;font-weight:bold;mso-number-format:\'\\@\'">🚫 مستبعد</td>';
           } else if(p.examAvgPct !== null){
             const exPill = p.examAvgPct >= 50 ? 'pill-excellent' : 'pill-warning';
-            tableHtml += '<td class="' + exPill + '"><div class="fraction">' + p.examAvgPct + '%</div><div style="font-size:8.5pt;color:#64748b">(' + p.examCount + ' اختبار)</div></td>';
+            tableHtml += '<td class="' + exPill + '" style="mso-number-format:\'\\@\'"><div class="fraction" style="mso-number-format:\'\\@\'">' + p.examAvgPct + '%</div><div style="font-size:8.5pt;color:#64748b">(' + p.examCount + ' اختبار)</div></td>';
           } else {
-            tableHtml += '<td style="color:#94a3b8">-</td>';
+            tableHtml += '<td style="background:#ffffff;mso-number-format:\'\\@\'"></td>';
           }
         });
         const totExClass = (r.totExamPct !== null && r.totExamPct >= 50) ? 'pill-excellent' : (r.totExamPct !== null ? 'pill-warning' : '');
-        tableHtml += '<td class="' + totExClass + '"><span class="fraction">' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '</span></td>';
+        tableHtml += '<td class="' + totExClass + '" style="mso-number-format:\'\\@\'"><span class="fraction">' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '</span></td>';
       } else {
         r.per.forEach(p => {
-          const exStr = p.isHiddenFromExams ? '🚫 مستبعد' : (p.examAvgPct !== null ? p.examAvgPct + '%' : '-');
-          const attPill = p.pct >= 90 ? 'pill-excellent' : (p.pct >= 50 ? 'pill-medium' : 'pill-warning');
-          tableHtml += '<td class="' + attPill + '"><div class="fraction">ح: ' + p.done + '/' + p.total + ' (' + p.pct + '%)</div><div style="font-size:8.5pt">اخت: ' + exStr + '</div></td>';
+          if(!p.attendedMonth && p.examAvgPct === null && !p.isHiddenFromExams){
+            tableHtml += '<td style="background:#ffffff;mso-number-format:\'\\@\'"></td>';
+          } else {
+            const exStr = p.isHiddenFromExams ? '🚫 مستبعد' : (p.examAvgPct !== null ? p.examAvgPct + '%' : '-');
+            const attPill = p.pct >= 90 ? 'pill-excellent' : (p.pct >= 50 ? 'pill-medium' : 'pill-warning');
+            const attPart = p.attendedMonth ? ('ح: ' + p.done + ' / ' + p.total + ' (' + p.pct + '%)') : 'ح: -';
+            tableHtml += '<td class="' + (p.attendedMonth ? attPill : '') + '" style="mso-number-format:\'\\@\'"><div class="fraction" style="mso-number-format:\'\\@\'">' + attPart + '</div><div style="font-size:8.5pt">اخت: ' + exStr + '</div></td>';
+          }
         });
         const totClass = r.pct >= 90 ? 'pill-excellent' : (r.pct >= 50 ? 'pill-medium' : 'pill-warning');
-        tableHtml += '<td class="' + totClass + '"><div class="fraction">ح: ' + r.pct + '%</div><div style="font-size:8.5pt">اخت: ' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '</div></td>';
+        tableHtml += '<td class="' + totClass + '" style="mso-number-format:\'\\@\'"><div class="fraction" style="mso-number-format:\'\\@\'">' + (r.pct > 0 ? 'ح: ' + r.pct + '%' : '-') + '</div><div style="font-size:8.5pt">اخت: ' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '</div></td>';
       }
       tableHtml += '</tr>';
     });
@@ -6953,10 +6987,14 @@ function printComprehensiveReport(lesson, data, mode, groupByGroups){
 
       if(compMode === 'attendance'){
         r.per.forEach(p => {
-          const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
-          const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
-          const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
-          html += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:4px;padding:1px 3px;min-width:32px;text-align:center"><div style="font-size:7.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + '/' + p.total + '</div><div style="font-size:6.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+          if(!p.attendedMonth){
+            html += '<td style="background:#ffffff"></td>';
+          } else {
+            const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
+            const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
+            const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
+            html += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:4px;padding:1px 3px;min-width:32px;text-align:center"><div style="font-size:7.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + ' / ' + p.total + '</div><div style="font-size:6.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+          }
         });
         const totBg = r.pct >= 90 ? '#dcfce7' : (r.pct >= 50 ? '#fef9c3' : '#fee2e2');
         const totClr = r.pct >= 90 ? '#166534' : (r.pct >= 50 ? '#854d0e' : '#991b1b');
@@ -6970,8 +7008,13 @@ function printComprehensiveReport(lesson, data, mode, groupByGroups){
         html += '<td><b>' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '</b></td>';
       } else { // combined
         r.per.forEach(p => {
-          const exHtml = p.isHiddenFromExams ? '<span style="font-size:6.5px;color:#b91c1c">مستبعد</span>' : (p.examAvgPct !== null ? '<b style="color:#15803d">' + p.examAvgPct + '%</b>' : '<span style="color:#94a3b8">-</span>');
-          html += '<td style="line-height:1.2">ح: ' + p.done + '/' + p.total + ' (<b>' + p.pct + '%</b>)<br>اخت: ' + exHtml + '</td>';
+          if(!p.attendedMonth && p.examAvgPct === null && !p.isHiddenFromExams){
+            html += '<td style="background:#ffffff"></td>';
+          } else {
+            const exHtml = p.isHiddenFromExams ? '<span style="font-size:6.5px;color:#b91c1c">مستبعد</span>' : (p.examAvgPct !== null ? '<b style="color:#15803d">' + p.examAvgPct + '%</b>' : '<span style="color:#94a3b8">-</span>');
+            const attPart = p.attendedMonth ? ('ح: ' + p.done + ' / ' + p.total + ' (<b>' + p.pct + '%</b>)') : 'ح: -';
+            html += '<td style="line-height:1.2">' + attPart + '<br>اخت: ' + exHtml + '</td>';
+          }
         });
         const totExHtml = r.totExamPct !== null ? '<b style="color:#15803d">' + r.totExamPct + '%</b>' : '<span style="color:#94a3b8">-</span>';
         html += '<td style="line-height:1.2">ح: <b>' + r.pct + '%</b><br>اخت: ' + totExHtml + '</td>';
@@ -7006,10 +7049,14 @@ function downloadComprehensivePrintableHTML(lesson, data, mode){
     rows.forEach((r, i) => {
       html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
       r.per.forEach(p => {
-        const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
-        const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
-        const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
-        html += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:4px;padding:1px 3px;min-width:32px;text-align:center"><div style="font-size:7.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + '/' + p.total + '</div><div style="font-size:6.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+        if(!p.attendedMonth){
+          html += '<td style="background:#ffffff"></td>';
+        } else {
+          const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
+          const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
+          const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
+          html += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:4px;padding:1px 3px;min-width:32px;text-align:center"><div style="font-size:7.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + ' / ' + p.total + '</div><div style="font-size:6.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+        }
       });
       const totBg = r.pct >= 90 ? '#dcfce7' : (r.pct >= 50 ? '#fef9c3' : '#fee2e2');
       const totClr = r.pct >= 90 ? '#166534' : (r.pct >= 50 ? '#854d0e' : '#991b1b');
@@ -7162,7 +7209,7 @@ function exportExamsCSV(lesson, groupMode){
             countExams++;
           }
           const scoreClass = pct >= 50 ? 'pill-excellent' : 'pill-warning';
-          tableHtml += '<td class="' + scoreClass + '"><div class="fraction">' + sc + '/' + ex.maxScore + '</div><div class="pill-badge">' + pct + '%</div></td>';
+          tableHtml += '<td class="' + scoreClass + '" style="mso-number-format:\'\\@\'"><div class="fraction" style="mso-number-format:\'\\@\'">' + sc + ' / ' + ex.maxScore + '</div><div class="pill-badge">' + pct + '%</div></td>';
         } else {
           tableHtml += '<td style="color:#94a3b8">-</td>';
         }
