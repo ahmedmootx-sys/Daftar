@@ -335,8 +335,13 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v50';
+const APP_VERSION = 'v51';
 const CHANGELOG = {
+  v51: [
+    'إصلاح احتساب النسبة الكلية وترتيب الطلاب في التقرير الشامل: احتساب النسبة الكلية من إجمالي حصص الفترة المنعقدة بالكامل لمنع تصدر الطلاب المنقطعين الذين لم يحضروا سوى شهر واحد المراكز الأولى',
+    'إضافة خيار فلترة «طلاب الشهر الحالي فقط (المستمرون)» كخيار افتراضي: عرض الطلاب المنتظمين المقيدين حالياً في الدرس مباشرة عند فتح التقرير الشامل، مع إمكانية التبديل لعرض جميع طلاب الأرشيف والحاليين بضغطة واحدة',
+    'الترتيب العادل عند تساوي النسب: منح الأولوية في الترتيب للطالب الأكثر حضوراً بعدد الحصص الفعلي ثم الترتيب الأبجدي، مع الحفاظ على تفريغ خانات الشهور غير المحضورة'
+  ],
   v50: [
     'إصلاح التفسير التلقائي لكسور الحضور في الإكسيل (Excel): منع برنامج الإكسيل نهائياً من تحويل كسور الحضور (مثل 9/9 أو 7/9) إلى تواريخ إنجليزية (مثل Sep-9 أو Jul-9) بإلزام التنسيق النصي الصارم mso-number-format وعرض الأرقام بوضوح تام ودون تشويه',
     'تفريغ خانات الطلاب غير الحاضرين في تقرير الشهور: جعل خلايا الشهور فارغة تماماً للطالب الذي لم يحضر أو لم يكن مسجلاً في ذلك الشهر، بدلاً من عرض نسب صفرية أو شارات إنذار مضللة',
@@ -6549,14 +6554,16 @@ function comprehensiveData(lesson, fromDate, toDate){
       };
     });
 
-    const tot = per.reduce((acc,p) => ({ done: acc.done + p.done, total: acc.total + (p.enrolledInMonth ? p.total : 0) }), { done:0, total:0 });
-    const pct = tot.total ? Math.round(tot.done / tot.total * 100) : 0;
+    const totDone = per.reduce((acc, p) => acc + p.done, 0);
+    const grandTotalSessions = months.reduce((acc, m) => acc + pastSessions(m.sessions).length, 0);
+    const tot = { done: totDone, total: grandTotalSessions };
+    const pct = grandTotalSessions ? Math.round(totDone / grandTotalSessions * 100) : 0;
     const totExamPct = totalExamCount > 0 ? Math.round(totalExamPctSum / totalExamCount) : null;
 
     return { st: st, per: per, tot: tot, pct: pct, totExamPct: totExamPct, totalExamCount: totalExamCount };
   });
 
-  rows.sort((x,y) => y.pct - x.pct);
+  rows.sort((x,y) => (y.pct - x.pct) || (y.tot.done - x.tot.done) || (x.st.name || '').localeCompare(y.st.name || '', 'ar'));
   return { months: months, rows: rows, range: { from: fromDate || '', to: toDate || '' } };
 }
 
@@ -6594,7 +6601,8 @@ function showComprehensiveReport(lesson, initialMode){
     + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
     +   '<label style="font-size:12px;font-weight:700">' + appIcon('users', 13) + ' تضمين الطلاب في التقرير الشامل:</label>'
     +   '<select id="comp_student_scope" style="padding:4px 8px;font-size:12px;font-weight:700;border-radius:6px;border:1px solid var(--border);background:#fff;cursor:pointer">'
-    +     '<option value="all">جميع طلاب الدرس (' + allLessonStudents.length + ')</option>'
+    +     '<option value="current_month" selected>طلاب الشهر الحالي فقط (المستمرون) (' + allLessonStudents.length + ')</option>'
+    +     '<option value="all">جميع طلاب الدرس (الحاليون والأرشيف)</option>'
     +     '<option value="attended">الطلاب الحاضرون فقط (نسبة > 0%)</option>'
     +     '<option value="regular">الطلاب المنتظمون (نسبة ≥ 50%)</option>'
     +     (selectedStudentIds.size > 0 ? '<option value="current_selection">الطلاب المحددون حالياً (' + selectedStudentIds.size + ')</option>' : '')
@@ -6642,8 +6650,11 @@ function showComprehensiveReport(lesson, initialMode){
       return;
     }
     let { months, rows } = curData;
-    const compScope = $('#comp_student_scope') ? $('#comp_student_scope').value : 'all';
-    if(compScope === 'attended'){
+    const compScope = $('#comp_student_scope') ? $('#comp_student_scope').value : 'current_month';
+    const currentLessonIds = new Set(allLessonStudents.map(st => st.id));
+    if(compScope === 'current_month'){
+      rows = rows.filter(r => currentLessonIds.has(r.st.id));
+    } else if(compScope === 'attended'){
       rows = rows.filter(r => r.pct > 0 || (r.totExamPct !== null && r.totExamPct > 0));
     } else if(compScope === 'regular'){
       rows = rows.filter(r => r.pct >= 50);
@@ -6721,7 +6732,7 @@ function showComprehensiveReport(lesson, initialMode){
       });
     }
     t += '</tbody></table></div>';
-    t += '<p class="muted" style="font-size:12px;margin:6px 0 0">الطلاب المعروضون: <b>' + rows.length + '</b> من إجمالي ' + allLessonStudents.length + ' طالب</p>';
+    t += '<p class="muted" style="font-size:12px;margin:6px 0 0">الطلاب المعروضون: <b>' + rows.length + '</b> من إجمالي ' + curData.rows.length + ' طالب' + (compScope === 'current_month' ? ' (المقيدون في الشهر الحالي فقط)' : '') + '</p>';
     $('#compTableWrap').innerHTML = t;
   }
   applyRange();
