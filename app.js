@@ -277,11 +277,61 @@ function hexToRgba(hex, alpha){
   return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
 }
 
+function extractRecStatus(rec){
+  if(!rec) return '';
+  if(typeof rec === 'string') return rec.trim();
+  if(typeof rec === 'object' && rec.status !== undefined && rec.status !== null) return String(rec.status).trim();
+  return '';
+}
+
+function extractRecNote(rec){
+  if(!rec || typeof rec !== 'object') return '';
+  return rec.note || '';
+}
+
+function inferStatusType(statusId, label){
+  if(statusId === 'st_done' || statusId === 'present' || statusId === 1 || statusId === '1') return 'present';
+  if(statusId === 'st_apology' || statusId === 'apology' || statusId === 'late' || statusId === 2 || statusId === '2') return 'apology';
+  if(statusId === 'st_noanswer' || statusId === 'absent' || statusId === 3 || statusId === '3') return 'absent';
+  const l = (label || '').trim();
+  if(l.includes('اعتذار') || l.includes('عذر')) return 'apology';
+  if(l.includes('غياب') || l.includes('غائب') || l.includes('لم يرد') || l.includes('لم يتم الرد')) return 'absent';
+  if(l.includes('حضور') || l.includes('تم') || l.includes('حاضر')) return 'present';
+  return 'present';
+}
+
+function findStatusObjAcrossLists(statusId, primaryStatuses){
+  if(!statusId) return null;
+  if(Array.isArray(primaryStatuses)){
+    const found = primaryStatuses.find(x => x && x.id === statusId);
+    if(found) return found;
+  }
+  const settingsStatuses = (typeof state !== 'undefined' && state.settings && Array.isArray(state.settings.statuses)) ? state.settings.statuses : [];
+  const foundSettings = settingsStatuses.find(x => x && x.id === statusId);
+  if(foundSettings) return foundSettings;
+  if(typeof state !== 'undefined' && Array.isArray(state.lessons)){
+    for(const L of state.lessons){
+      if(Array.isArray(L.statuses)){
+        const foundL = L.statuses.find(x => x && x.id === statusId);
+        if(foundL) return foundL;
+      }
+    }
+  }
+  if(typeof state !== 'undefined' && Array.isArray(state.archive)){
+    for(const a of state.archive){
+      if(Array.isArray(a.statuses)){
+        const foundA = a.statuses.find(x => x && x.id === statusId);
+        if(foundA) return foundA;
+      }
+    }
+  }
+  return null;
+}
+
 function isPresentStatus(statusId, statuses){
   if(!statusId) return false;
   if(statusId === 'st_done' || statusId === 'present' || statusId === 1 || statusId === '1') return true;
-  const list = statuses || (typeof state !== 'undefined' && state.settings && state.settings.statuses) || [];
-  const s = list.find(x => x.id === statusId);
+  const s = findStatusObjAcrossLists(statusId, statuses);
   if(s){
     if(s.type === 'present') return true;
     if(s.type === 'apology' || s.type === 'absent') return false;
@@ -294,8 +344,7 @@ function isPresentStatus(statusId, statuses){
 function isApologyStatus(statusId, statuses){
   if(!statusId) return false;
   if(statusId === 'st_apology' || statusId === 'apology' || statusId === 'late' || statusId === 2 || statusId === '2') return true;
-  const list = statuses || (typeof state !== 'undefined' && state.settings && state.settings.statuses) || [];
-  const s = list.find(x => x.id === statusId);
+  const s = findStatusObjAcrossLists(statusId, statuses);
   if(s){
     if(s.type === 'apology') return true;
     if(s.type === 'present' || s.type === 'absent') return false;
@@ -310,13 +359,12 @@ function isAbsentStatus(statusId, statuses){
   if(statusId === 'st_noanswer' || statusId === 'absent' || statusId === 3 || statusId === '3') return true;
   if(isPresentStatus(statusId, statuses)) return false;
   if(isApologyStatus(statusId, statuses)) return false;
-  const list = statuses || (typeof state !== 'undefined' && state.settings && state.settings.statuses) || [];
-  const s = list.find(x => x.id === statusId);
+  const s = findStatusObjAcrossLists(statusId, statuses);
   if(s){
     if(s.type === 'absent') return true;
     if(s.type === 'present' || s.type === 'apology') return false;
     const l = (s.label || '').trim();
-    if(l.includes('غياب') || l.includes('غائب') || l.includes('لم يرد')) return true;
+    if(l.includes('غياب') || l.includes('غائب') || l.includes('لم يرد') || l.includes('لم يتم الرد')) return true;
   }
   return statusId === 'st_noanswer';
 }
@@ -335,8 +383,14 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v51';
+const APP_VERSION = 'v52';
 const CHANGELOG = {
+  v52: [
+    'إصلاح جذري لدقة احتساب حضور الأرشيف والتقارير: توحيد ربط سجلات الطالب عبر الشهور بالمعرّف والاسم المنقح والهاتف، ودعم صيغ السجلات والتواريخ القديمة، واحتساب حالات الحضور الخاصة بكل شهر مؤرشف بدقة 100%',
+    'حماية وتشديد ربط هوية الطالب ومنع التكرار: استعادة وربط الطالب القديم من الأرشيف بنفس معرّفه وبياناته عند إعادة إضافته بدلاً من تكراره، ومزامنة تعديلات بياناته الشخصية تلقائياً مع الحفاظ على استقلالية الحذف من الشهور المؤرشفة',
+    'تنظيف ترقية تصدير Excel (.xls) للتعديل: إزالة عمود الترقيم المزيف «م» وصفوف الترويسات المدمجة ليبدأ الجدول مباشرة برؤوس الأعمدة، ودمج اسم الطالب وأرقام هواتفه تحته في خلية وصف واحد فقط لكل طالب دون انقسام أو خلايا مدموجة',
+    'إصلاح دقة مؤشرات خطر الغياب: احتساب المؤشر على الحصص المنعقدة فعلاً فقط (دون خصم الحصص الفارغة أو حصة اليوم غير المرصودة)، وضبط شارة «مثالي» لمن لم يتغيب حصة واحدة (100%) و«متابعة» لمن تغيب حصة فأكثر'
+  ],
   v51: [
     'إصلاح احتساب النسبة الكلية وترتيب الطلاب في التقرير الشامل: احتساب النسبة الكلية من إجمالي حصص الفترة المنعقدة بالكامل لمنع تصدر الطلاب المنقطعين الذين لم يحضروا سوى شهر واحد المراكز الأولى',
     'إضافة خيار فلترة «طلاب الشهر الحالي فقط (المستمرون)» كخيار افتراضي: عرض الطلاب المنتظمين المقيدين حالياً في الدرس مباشرة عند فتح التقرير الشامل، مع إمكانية التبديل لعرض جميع طلاب الأرشيف والحاليين بضغطة واحدة',
@@ -757,8 +811,9 @@ function defaultState(){
       messageTemplate: 'السلام عليكم ورحمة الله وبركاته\n\nأخباركم إن شاء الله تكونو بخير\n\nبنأكد على معاد النهاردة الساعة {time} وجزاكم الله خيراً',
       ownerName: ADMIN_NAME,
       ownerPhone: ADMIN_PHONE,
+      v52IndicatorsMigrated: true,
       attendanceIndicators: [
-        { id: 'ideal', label: 'مثالي', color: '#15803d', minPct: 90 },
+        { id: 'ideal', label: 'مثالي', color: '#15803d', minPct: 100 },
         { id: 'watch', label: 'متابعة', color: '#b45309', minPct: 50 },
         { id: 'rescue', label: 'إنقاذ', color: '#dc2626', minPct: 0 }
       ]
@@ -880,6 +935,13 @@ function normalizeState(raw){
       minPct: (typeof ind.minPct === 'number') ? ind.minPct : (base.settings.attendanceIndicators[i]?.minPct || 0)
     }));
   }
+  if(!raw.settings || !raw.settings.v52IndicatorsMigrated){
+    const idealInd = settings.attendanceIndicators.find(x => x.id === 'ideal');
+    if(idealInd && idealInd.minPct === 90){
+      idealInd.minPct = 100;
+    }
+    settings.v52IndicatorsMigrated = true;
+  }
 
   let lessons = [];
   if(Array.isArray(raw.lessons) && raw.lessons.length){
@@ -908,7 +970,7 @@ function normalizeState(raw){
           id: s.id || uid('st'),
           label: s.label || 'حالة',
           color: s.color || '#2563eb',
-          type: s.type || (s.id === 'st_done' ? 'present' : s.id === 'st_apology' ? 'apology' : 'absent')
+          type: s.type || inferStatusType(s.id, s.label)
         })) : undefined,
         groups: Array.isArray(L.groups) ? L.groups.map(normalizeGroup) : [],
         examGroups: Array.isArray(L.examGroups) ? L.examGroups.map(normalizeGroup) : [],
@@ -988,7 +1050,7 @@ function normalizeState(raw){
         id: s.id || uid('st'),
         label: s.label || 'حالة',
         color: s.color || '#2563eb',
-        type: s.type || (s.id === 'st_done' ? 'present' : s.id === 'st_apology' ? 'apology' : 'absent')
+        type: s.type || inferStatusType(s.id, s.label)
       })) : undefined,
       statusLabels: (a.statusLabels && typeof a.statusLabels === 'object') ? a.statusLabels : {},
       archivedAt: a.archivedAt || new Date().toISOString()
@@ -1468,6 +1530,23 @@ function scheduleLabel(L){
 }
 
 /* ---------- لوحة المؤشرات والتحليلات ---------- */
+function lessonHeldStats(L){
+  if(!L) return { done: 0, possible: 0, pct: 0 };
+  const eff = effectiveStatuses(L);
+  const held = heldSessions(L.sessions || [], L.records || {}, false);
+  const stCount = (L.students || []).length;
+  let done = 0, possible = 0;
+  if(held.length && stCount){
+    (L.students || []).forEach(st => {
+      const m = studentAttendanceMetrics(st, L.sessions || [], L.records || {}, eff, false);
+      done += m.done;
+      possible += m.total;
+    });
+  }
+  const pct = possible > 0 ? (done === possible ? 100 : Math.min(99, Math.round((done / possible) * 100))) : 0;
+  return { done, possible, pct };
+}
+
 function renderDashboardOverview(){
   const wrap = $('#dashboardOverview');
   if(!wrap) return;
@@ -1484,18 +1563,11 @@ function renderDashboardOverview(){
 
   let totalPastAttended = 0, totalPossible = 0;
   state.lessons.forEach(L => {
-    const ps = pastSessions(L.sessions);
-    if(ps.length && L.students.length){
-      L.students.forEach(st => {
-        ps.forEach(s => {
-          totalPossible++;
-          const rec = (L.records[st.id] && L.records[st.id][s.id]) || {};
-          if(isPresentStatus(rec.status, effectiveStatuses(L))) totalPastAttended++;
-        });
-      });
-    }
+    const stStats = lessonHeldStats(L);
+    totalPastAttended += stStats.done;
+    totalPossible += stStats.possible;
   });
-  const overallPct = totalPossible > 0 ? Math.round((totalPastAttended / totalPossible) * 100) : 0;
+  const overallPct = totalPossible > 0 ? (totalPastAttended === totalPossible ? 100 : Math.min(99, Math.round((totalPastAttended / totalPossible) * 100))) : 0;
 
   let totalCollected = 0, hasSub = false;
   state.lessons.forEach(L => {
@@ -1554,16 +1626,7 @@ function renderDashboardOverview(){
 function openAnalyticsModal(){
   let chartBars = '';
   state.lessons.forEach(L => {
-    const ps = pastSessions(L.sessions);
-    let done = 0, total = ps.length * (L.students.length || 1);
-    if(ps.length && L.students.length){
-      L.students.forEach(st => {
-        ps.forEach(s => {
-          if((L.records[st.id] && L.records[st.id][s.id] && isPresentStatus(L.records[st.id][s.id].status, effectiveStatuses(L)))) done++;
-        });
-      });
-    }
-    const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    const { pct } = lessonHeldStats(L);
     const barColor = pct >= 85 ? '#15803d' : pct >= 50 ? '#b45309' : '#dc2626';
     chartBars += '<div style="margin-bottom:12px">'
       + '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px">'
@@ -1690,30 +1753,71 @@ function renderGroupFilter(L){
 /* =====================================================================
    v41: إدارة وحجب الطلاب المنقطعين عن الحضور (Smart Dropout Hiding)
    ===================================================================== */
+function findLessonArchives(lesson){
+  if(!lesson) return [];
+  const lid = lesson.lessonId || lesson.id;
+  const lNameNorm = normalizeForSearch(lesson.lessonName || lesson.name || '');
+  const activeLessonIds = new Set((state.lessons || []).map(x => x.id));
+  const matched = [];
+  const seenKey = new Set();
+  (state.archive || []).forEach(a => {
+    const byId = !!(lid && (a.lessonId === lid || a.id === lid));
+    const aNameNorm = normalizeForSearch(a.lessonName || a.name || '');
+    const orphanOrSameName = !!(lNameNorm && aNameNorm && aNameNorm === lNameNorm && (!a.lessonId || !activeLessonIds.has(a.lessonId)));
+    if(byId || orphanOrSameName){
+      const key = (a.year || 0) + '-' + (a.monthNumber || 0) + '-' + (a.id || '');
+      if(!seenKey.has(key)){
+        seenKey.add(key);
+        matched.push(a);
+      }
+    }
+  });
+  return matched;
+}
+
+function getStudentRecordInContainer(container, studentOrId, sessId){
+  if(!container || !container.records) return null;
+  const sid = typeof studentOrId === 'string' ? studentOrId : (studentOrId && studentOrId.id);
+  if(sid && container.records[sid] && container.records[sid][sessId] !== undefined){
+    return container.records[sid][sessId];
+  }
+  if(typeof studentOrId === 'object' && studentOrId){
+    const normName = normalizeForSearch(studentOrId.name || '');
+    const normPh = normalizePhone(studentOrId.phone || '');
+    const list = Array.isArray(container.students) ? container.students : [];
+    const altMatch = list.find(x => x && x.id !== sid && ((normName && normalizeForSearch(x.name) === normName) || (normPh && normalizePhone(x.phone) === normPh)));
+    if(altMatch && container.records[altMatch.id] && container.records[altMatch.id][sessId] !== undefined){
+      return container.records[altMatch.id][sessId];
+    }
+  }
+  return null;
+}
+
 function getStudentOverallAttendance(studentId, lessonId){
   const lid = lessonId;
+  const curL = state.lessons.find(x => x.id === lid);
+  const stObj = curL && (curL.students || []).find(s => s.id === studentId);
   let totalAttended = 0, totalSessions = 0;
-  const targetArchs = (state.archive || []).filter(a => a.lessonId === lid || a.id === lid);
+  const targetArchs = curL ? findLessonArchives(curL) : (state.archive || []).filter(a => a.lessonId === lid || a.id === lid);
   targetArchs.forEach(a => {
-    const ps = pastSessions(a.sessions || []);
+    const effA = effectiveStatuses(a);
+    const ps = heldSessions(a.sessions || [], a.records || {}, true);
     totalSessions += ps.length;
-    const recs = (a.records && a.records[studentId]) || {};
     ps.forEach(s => {
-      const rec = recs[s.id] || {};
-      if(isPresentStatus(rec.status, effectiveStatuses(a))) totalAttended++;
+      const rec = getStudentRecordInContainer(a, stObj || studentId, s.id);
+      if(isPresentStatus(extractRecStatus(rec), effA)) totalAttended++;
     });
   });
-  const curL = state.lessons.find(x => x.id === lid);
   if(curL){
-    const ps = pastSessions(curL.sessions || []);
+    const effL = effectiveStatuses(curL);
+    const ps = heldSessions(curL.sessions || [], curL.records || {}, false);
     totalSessions += ps.length;
-    const recs = (curL.records && curL.records[studentId]) || {};
     ps.forEach(s => {
-      const rec = recs[s.id] || {};
-      if(isPresentStatus(rec.status, effectiveStatuses(curL))) totalAttended++;
+      const rec = getStudentRecordInContainer(curL, stObj || studentId, s.id);
+      if(isPresentStatus(extractRecStatus(rec), effL)) totalAttended++;
     });
   }
-  const pct = totalSessions > 0 ? Math.round((totalAttended / totalSessions) * 100) : 0;
+  const pct = totalSessions > 0 ? (totalAttended === totalSessions ? 100 : Math.min(99, Math.round((totalAttended / totalSessions) * 100))) : 0;
   return { totalAttended, totalSessions, pct, archiveMonthCount: targetArchs.length };
 }
 
@@ -3584,10 +3688,11 @@ function bulkMoveStudentsModal(sourceContainer, isCopy, isFromArchive = false, a
       if(!proceed) return;
     }
 
-    // إتمام النقل أو النسخ
+    // إتمام النقل أو النسخ مع الحفاظ على معرّف الطالب الثابت لربط سجلاته عبر الشهور
     studentsToTransfer.forEach(st => {
       const cloned = JSON.parse(JSON.stringify(st));
-      cloned.id = uid('st');
+      const idConflict = targetObj.students.some(x => x.id === st.id && normalizeForSearch(x.name) !== normalizeForSearch(st.name));
+      cloned.id = idConflict ? uid('st') : st.id;
       cloned.groupId = targetGid || '';
       targetObj.students.push(cloned);
 
@@ -4159,6 +4264,7 @@ function openResetModal(){
     const def = defaultState();
     state.settings.statuses = def.settings.statuses;
     state.settings.attendanceIndicators = def.settings.attendanceIndicators;
+    state.settings.v52IndicatorsMigrated = true;
     state.settings.customFields = [];
     state.settings.appTitle = def.settings.appTitle;
     state.settings.monthTitleTemplate = def.settings.monthTitleTemplate;
@@ -4370,18 +4476,18 @@ function renderLessonDetail(){
   const today = todayStr();
   // 1. حصة بتاريخ اليوم وبها سجلات حضور
   let targetSession = (L.sessions || []).find(s => {
-    const isToday = s.date && (s.date === today || formatLocalDate(s.date) === today);
-    const hasRecs = Object.values(L.records || {}).some(r => r && r[s.id] && isPresentStatus(r[s.id].status, eff));
+    const isToday = s.date && (normalizeComparableDate(s.date) === today || formatLocalDate(s.date) === today);
+    const hasRecs = Object.values(L.records || {}).some(r => r && isPresentStatus(extractRecStatus(r[s.id]), eff));
     return isToday && hasRecs;
   });
   // 2. إن لم توجد، أي حصة بتاريخ اليوم
   if(!targetSession){
-    targetSession = (L.sessions || []).find(s => s.date && (s.date === today || formatLocalDate(s.date) === today));
+    targetSession = (L.sessions || []).find(s => s.date && (normalizeComparableDate(s.date) === today || formatLocalDate(s.date) === today));
   }
   // 3. إن لم توجد أو كانت فارغة، نختار آخر حصة مسجل بها حضور فعلي
-  if(!targetSession || !Object.values(L.records || {}).some(r => r && r[targetSession.id] && isPresentStatus(r[targetSession.id].status, eff))){
+  if(!targetSession || !Object.values(L.records || {}).some(r => r && isPresentStatus(extractRecStatus(r[targetSession.id]), eff))){
     const sessionsWithPresent = (L.sessions || []).filter(s => {
-      return Object.values(L.records || {}).some(r => r && r[s.id] && isPresentStatus(r[s.id].status, eff));
+      return Object.values(L.records || {}).some(r => r && isPresentStatus(extractRecStatus(r[s.id]), eff));
     });
     if(sessionsWithPresent.length > 0){
       targetSession = sessionsWithPresent[sessionsWithPresent.length - 1];
@@ -4393,32 +4499,30 @@ function renderLessonDetail(){
   if(lessonAttFilterQuery === 'attended'){
     students = students.filter(st => {
       if(targetSession){
-        const rec = (L.records[st.id] && L.records[st.id][targetSession.id]) || {};
-        return isPresentStatus(rec.status, eff);
+        const rawRec = L.records[st.id] && L.records[st.id][targetSession.id];
+        return isPresentStatus(extractRecStatus(rawRec), eff);
       }
       return false;
     });
   } else if(lessonAttFilterQuery === 'attended_month'){
-    const ps = pastSessions(L.sessions || []);
+    const ps = heldSessions(L.sessions || [], L.records || {}, false);
+    const listS = ps.length ? ps : (L.sessions || []);
     students = students.filter(st => {
-      return (ps.length ? ps : (L.sessions || [])).some(s => {
-        const r = (L.records[st.id] && L.records[st.id][s.id]) || {};
-        return isPresentStatus(r.status, eff);
-      });
+      return listS.some(s => isPresentStatus(extractRecStatus(L.records[st.id] && L.records[st.id][s.id]), eff));
     });
   } else if(lessonAttFilterQuery === 'absent'){
     students = students.filter(st => {
       if(targetSession){
-        const rec = (L.records[st.id] && L.records[st.id][targetSession.id]) || {};
-        return !isPresentStatus(rec.status, eff);
+        const rawRec = L.records[st.id] && L.records[st.id][targetSession.id];
+        return !isPresentStatus(extractRecStatus(rawRec), eff);
       }
       return true;
     });
   } else if(lessonAttFilterQuery && lessonAttFilterQuery.startsWith('session_')){
     const sid = lessonAttFilterQuery.replace('session_', '');
     students = students.filter(st => {
-      const rec = (L.records[st.id] && L.records[st.id][sid]) || {};
-      return isPresentStatus(rec.status, eff);
+      const rawRec = L.records[st.id] && L.records[st.id][sid];
+      return isPresentStatus(extractRecStatus(rawRec), eff);
     });
   }
 
@@ -4517,9 +4621,9 @@ function renderLessonDetail(){
   pagedStudents.forEach(st => {
     const realIdx = L.students.findIndex(x => x.id === st.id);
     const g = (L.groups||[]).find(x => x.id === st.groupId);
-    const ps = pastSessions(L.sessions);
-    const stPct = ps.length ? Math.round(ps.filter(s => (L.records[st.id]||{})[s.id] && isPresentStatus(L.records[st.id][s.id].status, eff)).length / ps.length * 100) : 0;
-    const ind = ps.length > 0 ? attendanceIndicator(stPct) : null;
+    const met = studentAttendanceMetrics(st, L.sessions, L.records || {}, eff, false);
+    const stPct = met.pct;
+    const ind = met.ind;
 
     let payPillHTML = '';
     if(L.subscription){
@@ -4573,10 +4677,10 @@ function renderLessonDetail(){
     });
 
     L.sessions.forEach(s => {
-      const rec = (L.records[st.id] && L.records[st.id][s.id]) || {};
+      const rawRec = L.records[st.id] && L.records[st.id][s.id];
       b += '<td><div class="cell-wrap">'
-         + statusSelectHTML(st.id, s.id, rec.status || '', null, eff)
-         + dayNoteHTML(st.id, s.id, rec.note || '')
+         + statusSelectHTML(st.id, s.id, extractRecStatus(rawRec), null, eff)
+         + dayNoteHTML(st.id, s.id, extractRecNote(rawRec))
          + '</div></td>';
     });
 
@@ -4601,8 +4705,8 @@ function renderLessonDetail(){
   L.sessions.forEach(s => {
     let c = 0;
     L.students.forEach(st => {
-      const rec = (L.records[st.id] && L.records[st.id][s.id]) || {};
-      if(isPresentStatus(rec.status, eff)) c++;
+      const rawRec = L.records[st.id] && L.records[st.id][s.id];
+      if(isPresentStatus(extractRecStatus(rawRec), eff)) c++;
     });
     tf += '<td title="عدد الطلاب الحاضرين من إجمالي الطلاب"><b>' + c + ' / ' + L.students.length + '</b></td>';
   });
@@ -5133,7 +5237,7 @@ function sortArchiveMonthByAttendance(idx){
     showToastMessage('⚠️ لا يوجد طلاب لترتيبهم.');
     return;
   }
-  const ps = pastSessions(a.sessions || []);
+  const ps = heldSessions(a.sessions || [], a.records || {}, true);
   const eff = effectiveStatuses(a);
 
   const stats = computeStats(a.students, ps.length ? ps : a.sessions, a.records || {}, eff);
@@ -5164,7 +5268,7 @@ function renderArchiveDetail(idx){
   if(!Array.isArray(a.hiddenExamStudents)) a.hiddenExamStudents = [];
 
   const L = state.lessons.find(x => x.id === a.lessonId);
-  const eff = L ? effectiveStatuses(L) : state.settings.statuses;
+  const eff = effectiveStatuses(a);
   const groups = (L && L.groups) || a.groups || [];
 
   const list = $('#archiveList');
@@ -5183,40 +5287,40 @@ function renderArchiveDetail(idx){
 
   // فلترة حسب حالة الحضور في الأرشيف
   const effA = effectiveStatuses(a);
-  const psA = pastSessions(a.sessions || []);
+  const psA = heldSessions(a.sessions || [], a.records || {}, true);
   const sessionsWithRecordsA = (a.sessions || []).filter(s => {
-    return Object.values(a.records || {}).some(r => r && r[s.id] && r[s.id].status);
+    return Object.values(a.records || {}).some(r => r && extractRecStatus(r[s.id]));
   });
   const targetSessionA = sessionsWithRecordsA.length > 0 ? sessionsWithRecordsA[sessionsWithRecordsA.length - 1] : (a.sessions && a.sessions[0]);
 
   if(archiveAttFilterQuery === 'attended'){
     displayStudents = displayStudents.filter(st => {
       if(targetSessionA){
-        const rec = (a.records && a.records[st.id] && a.records[st.id][targetSessionA.id]) || {};
-        return isPresentStatus(rec.status, effA);
+        const rawRec = a.records && a.records[st.id] && a.records[st.id][targetSessionA.id];
+        return isPresentStatus(extractRecStatus(rawRec), effA);
       }
       return false;
     });
   } else if(archiveAttFilterQuery === 'attended_month'){
     displayStudents = displayStudents.filter(st => {
       return (psA.length ? psA : (a.sessions || [])).some(s => {
-        const r = (a.records && a.records[st.id] && a.records[st.id][s.id]) || {};
-        return isPresentStatus(r.status, effA);
+        const rawR = a.records && a.records[st.id] && a.records[st.id][s.id];
+        return isPresentStatus(extractRecStatus(rawR), effA);
       });
     });
   } else if(archiveAttFilterQuery === 'absent'){
     displayStudents = displayStudents.filter(st => {
       if(targetSessionA){
-        const rec = (a.records && a.records[st.id] && a.records[st.id][targetSessionA.id]) || {};
-        return !isPresentStatus(rec.status, effA);
+        const rawRec = a.records && a.records[st.id] && a.records[st.id][targetSessionA.id];
+        return !isPresentStatus(extractRecStatus(rawRec), effA);
       }
       return true;
     });
   } else if(archiveAttFilterQuery && archiveAttFilterQuery.startsWith('session_')){
     const sid = archiveAttFilterQuery.replace('session_', '');
     displayStudents = displayStudents.filter(st => {
-      const rec = (a.records && a.records[st.id] && a.records[st.id][sid]) || {};
-      return isPresentStatus(rec.status, effA);
+      const rawRec = a.records && a.records[st.id] && a.records[st.id][sid];
+      return isPresentStatus(extractRecStatus(rawRec), effA);
     });
   }
 
@@ -5376,16 +5480,19 @@ function renderArchiveDetail(idx){
   };
 
   // تقارير
-  $('#archRepMonthBtn').onclick = () => showAnalytics(archiveStudents(a), pastSessions(a.sessions), a.records, a.lessonName, eff);
+  $('#archRepMonthBtn').onclick = () => {
+    const repSess = heldSessions(a.sessions, a.records, true);
+    showAnalytics(archiveStudents(a), repSess.length ? repSess : a.sessions, a.records, a.lessonName + ' - ' + buildMonthTitle(a.monthNumber), eff);
+  };
   $('#archRepExamsBtn').onclick = () => openExamReportModal(a);
   $('#archRepExamMsgBtn').onclick = () => openExamMessageReportModal(a);
   $('#archRepMsgBtn').onclick = () => archiveMonthlyMessage(a);
   $('#archRepCompBtn').onclick = () => {
     const origL = state.lessons.find(x => x.id === a.lessonId);
-    showComprehensiveReport(origL || { id: a.lessonId, name: a.lessonName, students: a.students, sessions: a.sessions, records: a.records });
+    showComprehensiveReport(origL || { id: a.lessonId, name: a.lessonName, students: a.students, sessions: a.sessions, records: a.records, monthNumber: a.monthNumber, year: a.year });
   };
   $('#archBlankSheetBtn').onclick = () => printBlankSheet(a);
-  $('#archExportCsvBtn').onclick = () => exportCSV(archiveStudents(a), a.sessions, a.records, a.lessonName, eff);
+  $('#archExportCsvBtn').onclick = () => exportCSV(archiveStudents(a), a.sessions, a.records, a.lessonName + ' - ' + buildMonthTitle(a.monthNumber), eff);
   $('#archPrintPdfBtn').onclick = () => printReport(archiveStudents(a), a.sessions, a.records, a.lessonName + ' - شهر ' + a.monthNumber, eff);
 
   // إدارة
@@ -5569,8 +5676,9 @@ function archiveTableHTML(a, idx, statuses, displayStudents){
   h += '</tr></thead><tbody>';
 
   pagedArchStudents.forEach((st, i) => {
-    const stPct = ps.length ? Math.round(ps.filter(s => (a.records[st.id] || {})[s.id] && isPresentStatus(a.records[st.id][s.id].status, eff)).length / ps.length * 100) : 0;
-    const ind = ps.length > 0 ? attendanceIndicator(stPct) : null;
+    const met = studentAttendanceMetrics(st, a.sessions, a.records || {}, eff, true);
+    const stPct = met.pct;
+    const ind = met.ind;
     const grp = ((L && L.groups) || a.groups || []).find(g => g.id === st.groupId);
 
     const _nameNorm = normalizeForSearch(st.name || '');
@@ -5603,10 +5711,12 @@ function archiveTableHTML(a, idx, statuses, displayStudents){
     sd.customFields.forEach(f => { h += '<td>' + esc((st && st.fields && st.fields[f.id]) || '') + '</td>'; });
 
     a.sessions.forEach(s => {
-      const rec = (a.records[st.id] && a.records[st.id][s.id]) || {};
+      const rawRec = a.records[st.id] && a.records[st.id][s.id];
+      const rStat = extractRecStatus(rawRec);
+      const rNote = extractRecNote(rawRec);
       h += '<td><div class="cell-wrap">'
-         + statusSelectHTML(st.id, s.id, rec.status || '', idx, statuses)
-         + dayNoteHTML(st.id, s.id, rec.note || '', idx)
+         + statusSelectHTML(st.id, s.id, rStat, idx, eff)
+         + dayNoteHTML(st.id, s.id, rNote, idx)
          + '</div></td>';
     });
 
@@ -5622,7 +5732,7 @@ function archiveTableHTML(a, idx, statuses, displayStudents){
   sd.customFields.forEach(() => h += '<td></td>');
   a.sessions.forEach(s => {
     let c = 0;
-    students.forEach(st => { const rec = (a.records[st.id] && a.records[st.id][s.id]) || {}; if(isPresentStatus(rec.status, eff)) c++; });
+    students.forEach(st => { const rec = a.records[st.id] && a.records[st.id][s.id]; if(isPresentStatus(extractRecStatus(rec), eff)) c++; });
     h += '<td><b>' + c + ' / ' + students.length + '</b></td>';
   });
   h += '<td></td>';
@@ -6078,16 +6188,26 @@ function effectiveStatuses(lesson){
       id: s.id || uid('st'),
       label: s.label || 'حالة',
       color: s.color || '#2563eb',
-      type: s.type || (s.id === 'st_done' ? 'present' : s.id === 'st_apology' ? 'apology' : 'absent')
+      type: s.type || inferStatusType(s.id, s.label)
     }));
   }
   if(lesson.statusLabels && typeof lesson.statusLabels === 'object' && Object.keys(lesson.statusLabels).length > 0){
-    return base.map(s => ({
-      id: s.id,
-      label: lesson.statusLabels[s.id] || s.label,
-      color: s.color,
-      type: s.type || (s.id === 'st_done' ? 'present' : s.id === 'st_apology' ? 'apology' : 'absent')
-    }));
+    return base.map(s => {
+      const lbl = lesson.statusLabels[s.id] || s.label;
+      return {
+        id: s.id,
+        label: lbl,
+        color: s.color,
+        type: s.type || inferStatusType(s.id, lbl)
+      };
+    });
+  }
+  if(lesson.lessonId){
+    const parentL = (state.lessons || []).find(x => x.id === lesson.lessonId);
+    if(parentL){
+      if(Array.isArray(parentL.statuses) && parentL.statuses.length > 0) return effectiveStatuses(parentL);
+      if(parentL.statusLabels && typeof parentL.statusLabels === 'object' && Object.keys(parentL.statusLabels).length > 0) return effectiveStatuses(parentL);
+    }
   }
   return base;
 }
@@ -6201,40 +6321,118 @@ function lessonStatusesEditor(lesson, isArchive = false, archIdx = null){
   $('#ls_cancel_btn').onclick = closeModal;
 }
 
+function normalizeComparableDate(dateStr){
+  if(!dateStr || typeof dateStr !== 'string') return '';
+  const arabicDigits = dateStr.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const clean = arabicDigits.trim().replace(/\//g, '-');
+  if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(clean)){
+    const p = clean.split('-');
+    return p[0] + '-' + p[1].padStart(2, '0') + '-' + p[2].padStart(2, '0');
+  }
+  if(/^\d{1,2}-\d{1,2}-\d{4}$/.test(clean)){
+    const p = clean.split('-');
+    return p[2] + '-' + p[1].padStart(2, '0') + '-' + p[0].padStart(2, '0');
+  }
+  return '';
+}
+
+function sessionHasAnyRecord(sess, records){
+  if(!sess || !records) return false;
+  const keys = Object.keys(records);
+  for(let i = 0; i < keys.length; i++){
+    const stRecs = records[keys[i]];
+    if(stRecs && extractRecStatus(stRecs[sess.id])) return true;
+  }
+  return false;
+}
+
+/* ---------- حصص سابقة (تاريخها <= النهاردة بتوقيت الجهاز المحلي) ---------- */
+function pastSessions(sessions){
+  const today = todayStr();
+  return (sessions || []).filter(s => {
+    if(!s || !s.date) return true;
+    const norm = normalizeComparableDate(s.date);
+    return !norm || norm <= today;
+  });
+}
+
+/* ---------- الحصص المنعقدة فعلاً (بها رصد حضور/غياب أو مر عليها اليوم مع وجود تسجيلات) ---------- */
+function heldSessions(sessions, records, isArchive = false){
+  const list = sessions || [];
+  const recs = records || {};
+  const today = todayStr();
+  const withRecs = list.filter(s => sessionHasAnyRecord(s, recs));
+  if(withRecs.length > 0){
+    // نحسب فقط الحصص التي تم رصدها فعلاً (أو حصص ماضية غير فارغة؛ أما الحصص الفارغة بالكامل بلا أي رصد فلا تُنقص نسبة الطالب)
+    return withRecs;
+  }
+  // إذا كان أرشيفاً بلا أي تسجيلات نهائياً، أو درساً جديداً لم يُرصد فيه شيء بعد:
+  if(isArchive){
+    return pastSessions(list);
+  }
+  return [];
+}
+
+function studentAttendanceMetrics(student, sessions, records, statuses, isArchive = false){
+  const stList = statuses || state.settings.statuses;
+  const recsMap = (records && student && records[student.id]) || {};
+  const today = todayStr();
+  const held = heldSessions(sessions, records, isArchive);
+  if(held.length === 0){
+    return { done: 0, apol: 0, noans: 0, total: 0, pct: 0, ind: null };
+  }
+  let done = 0, apol = 0, noans = 0, effectiveTotal = 0;
+  held.forEach(s => {
+    const stCode = extractRecStatus(recsMap[s.id]);
+    const sDate = normalizeComparableDate(s.date);
+    // في حصة اليوم الحالي للدرس النشط: إذا لم يُسجل للطالب شيء بعد أثناء التحضير، لا نُدرجها كغياب ضده
+    if(!isArchive && sDate === today && !stCode){
+      return;
+    }
+    effectiveTotal++;
+    if(stCode){
+      if(isPresentStatus(stCode, stList)) done++;
+      else if(isApologyStatus(stCode, stList)) apol++;
+      else if(isAbsentStatus(stCode, stList)) noans++;
+    }
+  });
+  if(effectiveTotal === 0){
+    return { done: 0, apol: 0, noans: 0, total: 0, pct: 0, ind: null };
+  }
+  const pct = (done === effectiveTotal) ? 100 : Math.min(99, Math.round((done / effectiveTotal) * 100));
+  const ind = attendanceIndicator(pct, effectiveTotal - done);
+  return { done, apol, noans, total: effectiveTotal, pct, ind };
+}
+
 function computeStats(students, sessions, records, statuses){
   const stList = statuses || state.settings.statuses;
-  return students.map(st => {
-    const recs = records[st.id] || {};
+  const effSessions = sessions || [];
+  return (students || []).map(st => {
+    const recs = (records && records[st.id]) || {};
     const counts = {};
     stList.forEach(s => counts[s.id] = 0);
     let marked = 0;
     let done = 0;
-    sessions.forEach(s => {
-      const status = recs[s.id] && recs[s.id].status;
+    effSessions.forEach(s => {
+      const status = extractRecStatus(recs[s.id]);
       if(status){
         marked++;
         counts[status] = (counts[status] || 0) + 1;
         if(isPresentStatus(status, stList)) done++;
       }
     });
-    const total = sessions.length;
-    const pct = total ? Math.round(done / total * 100) : 0;
+    const total = effSessions.length;
+    const pct = total ? (done === total ? 100 : Math.min(99, Math.round(done / total * 100))) : 0;
     return { st, counts, marked, total, done, pct };
   });
 }
 
-/* ---------- حصص سابقة (تاريخها <= النهاردة) ---------- */
-function pastSessions(sessions){
-  const today = new Date(); today.setHours(23,59,59,999);
-  const todayStr = today.toISOString().slice(0,10);
-  return sessions.filter(s => !s.date || s.date <= todayStr);
-}
-
-function attendanceIndicator(pct){
+function attendanceIndicator(pct, missedCount){
   const indicators = state.settings.attendanceIndicators || [];
-  /* مرتبة من أعلى minPct لأقل */
   const sorted = indicators.slice().sort((a,b) => b.minPct - a.minPct);
   for(const ind of sorted){
+    // إذا كان المؤشر «مثالي» ومضبوط على 100% وكان هناك غياب صريح، لا يأخذ مثالي أبداً
+    if(ind.id === 'ideal' && ind.minPct >= 100 && missedCount !== undefined && missedCount > 0) continue;
     if(pct >= ind.minPct) return ind;
   }
   return sorted[sorted.length - 1] || { id:'unknown', label:'', color:'#64748b', minPct:0 };
@@ -6251,8 +6449,8 @@ function updateExportReminder(){
   let hasNewRecords = false;
   L.students.forEach(st => {
     L.sessions.forEach(s => {
-      const rec = (L.records[st.id] && L.records[st.id][s.id]) || {};
-      if(rec.status) hasNewRecords = true;
+      const rawRec = L.records[st.id] && L.records[st.id][s.id];
+      if(extractRecStatus(rawRec)) hasNewRecords = true;
     });
   });
   if(!hasNewRecords || lastExp > 0){
@@ -6281,7 +6479,7 @@ function sortByAttendance(){
   const L = curLesson();
   if(!L) return;
   if(!Array.isArray(L.students) || L.students.length < 2){ showToastMessage('لا يوجد عدد كافٍ من الطلاب للترتيب.'); return; }
-  const ps = pastSessions(L.sessions || []);
+  const ps = heldSessions(L.sessions || [], L.records || {}, false);
   const eff = effectiveStatuses(L);
 
   const stats = computeStats(L.students, ps.length ? ps : (L.sessions || []), L.records || {}, eff);
@@ -6300,9 +6498,10 @@ function sortByAttendance(){
 
 function showAnalytics(students, sessions, records, title, statuses){
   const stList = statuses || state.settings.statuses;
-  const dated = sessions.filter(s => s.date);
-  const minDate = dated.length ? dated.reduce((a,b) => a.date < b.date ? a : b).date : '';
-  const maxDate = dated.length ? dated.reduce((a,b) => a.date > b.date ? a : b).date : '';
+  const normDates = sessions.map(s => normalizeComparableDate(s.date)).filter(Boolean);
+  const dated = normDates;
+  const minDate = normDates.length ? normDates.reduce((a,b) => a < b ? a : b) : '';
+  const maxDate = normDates.length ? normDates.reduce((a,b) => a > b ? a : b) : '';
 
   let selectedCustomStudentIds = new Set(students.map(st => st.id));
 
@@ -6359,8 +6558,10 @@ function showAnalytics(students, sessions, records, title, statuses){
     const to = $('#rangeTo') ? $('#rangeTo').value : '';
     curSessions = sessions.filter(s => {
       if(!s.date) return true;
-      if(from && s.date < from) return false;
-      if(to && s.date > to) return false;
+      const norm = normalizeComparableDate(s.date);
+      if(!norm) return true;
+      if(from && norm < from) return false;
+      if(to && norm > to) return false;
       return true;
     });
 
@@ -6438,98 +6639,184 @@ function showAnalytics(students, sessions, records, title, statuses){
 /* ---------- التقرير الشامل عبر الشهور المؤرشفة والدرجات (v34) ---------- */
 function comprehensiveData(lesson, fromDate, toDate){
   const inRange = (s) => {
-    if(!s.date) return true;
-    if(fromDate && s.date < fromDate) return false;
-    if(toDate && s.date > toDate) return false;
+    if(!s || !s.date) return true;
+    const norm = normalizeComparableDate(s.date);
+    if(!norm) return true;
+    if(fromDate && norm < fromDate) return false;
+    if(toDate && norm > toDate) return false;
     return true;
   };
   const inRangeExam = (ex) => {
-    if(!ex.date) return true;
-    if(fromDate && ex.date < fromDate) return false;
-    if(toDate && ex.date > toDate) return false;
+    if(!ex || !ex.date) return true;
+    const norm = normalizeComparableDate(ex.date);
+    if(!norm) return true;
+    if(fromDate && norm < fromDate) return false;
+    if(toDate && norm > toDate) return false;
     return true;
   };
 
-  const months = state.archive
-    .filter(a => a.lessonId === lesson.id)
-    .sort((a,b) => (a.year - b.year) || (a.monthNumber - b.monthNumber))
-    .map(a => ({
-      label: 'شهر ' + a.monthNumber + '/' + a.year,
-      monthNumber: a.monthNumber,
-      year: a.year,
-      sessions: (a.sessions||[]).filter(inRange),
-      records: a.records||{},
-      students: archiveStudents(a),
-      exams: (a.exams || []).filter(inRangeExam),
-      examScores: a.examScores || {},
-      examNotes: a.examNotes || {},
-      examExclusions: a.examExclusions || {},
-      hiddenExamStudents: a.hiddenExamStudents || [],
-      eff: effectiveStatuses(a)
-    }))
-    .filter(m => pastSessions(m.sessions).length > 0 || m.exams.length > 0);
+  const lessonArchives = findLessonArchives(lesson);
+  const months = lessonArchives
+    .slice()
+    .sort((a,b) => ((Number(a.year)||0) - (Number(b.year)||0)) || ((Number(a.monthNumber)||0) - (Number(b.monthNumber)||0)))
+    .map(a => {
+      const rangedSess = (a.sessions||[]).filter(inRange);
+      const effA = effectiveStatuses(a);
+      const calcSess = heldSessions(rangedSess, a.records || {}, true);
+      return {
+        isArchive: true,
+        label: 'شهر ' + a.monthNumber + '/' + a.year,
+        monthNumber: a.monthNumber,
+        year: a.year,
+        sessions: calcSess,
+        allRangedSessions: rangedSess,
+        records: a.records||{},
+        students: archiveStudents(a),
+        exams: (a.exams || []).filter(inRangeExam),
+        examScores: a.examScores || {},
+        examNotes: a.examNotes || {},
+        examExclusions: a.examExclusions || {},
+        hiddenExamStudents: a.hiddenExamStudents || [],
+        eff: effA
+      };
+    })
+    .filter(m => m.sessions.length > 0 || m.exams.length > 0);
 
-  /* الشهر الحالي (إلى لحظة توقف الدرس) */
-  if(lesson && (pastSessions((lesson.sessions||[]).filter(inRange)).length || (lesson.exams||[]).filter(inRangeExam).length)){
-    months.push({
-      label: 'شهر ' + lesson.monthNumber + '/' + lesson.year,
-      monthNumber: lesson.monthNumber,
-      year: lesson.year,
-      sessions: (lesson.sessions||[]).filter(inRange),
-      records: lesson.records||{},
-      students: lesson.students||[],
-      exams: (lesson.exams || []).filter(inRangeExam),
-      examScores: lesson.examScores || {},
-      examNotes: lesson.examNotes || {},
-      examExclusions: lesson.examExclusions || {},
-      hiddenExamStudents: lesson.hiddenExamStudents || [],
-      eff: effectiveStatuses(lesson)
-    });
+  /* الشهر الحالي */
+  if(lesson){
+    const curRangedSess = (lesson.sessions||[]).filter(inRange);
+    const curEff = effectiveStatuses(lesson);
+    const curCalcSess = heldSessions(curRangedSess, lesson.records || {}, false);
+    const curRangedExams = (lesson.exams||[]).filter(inRangeExam);
+    if(curCalcSess.length > 0 || curRangedExams.length > 0){
+      months.push({
+        isArchive: false,
+        label: 'شهر ' + lesson.monthNumber + '/' + lesson.year,
+        monthNumber: lesson.monthNumber,
+        year: lesson.year,
+        sessions: curCalcSess,
+        allRangedSessions: curRangedSess,
+        records: lesson.records||{},
+        students: lesson.students||[],
+        exams: curRangedExams,
+        examScores: lesson.examScores || {},
+        examNotes: lesson.examNotes || {},
+        examExclusions: lesson.examExclusions || {},
+        hiddenExamStudents: lesson.hiddenExamStudents || [],
+        eff: curEff
+      });
+    }
   }
 
   if(!months.length) return null;
 
-  const studentMap = {};
+  // توحيد الطلاب عبر الشهور (المعرّف أولاً ثم الاسم المنقح) لمنع انفصال سجل الطالب إذا تغير ID أو أُعيدت إضافته
+  const unifiedList = [];
+  const keyToUnified = new Map();
+  const idToUnified = new Map();
+
+  function registerStudentInMap(st){
+    if(!st) return;
+    const normName = normalizeForSearch(st.name || '');
+    let u = st.id ? idToUnified.get(st.id) : null;
+    if(!u && normName) u = keyToUnified.get(normName);
+    if(!u){
+      u = {
+        id: st.id || uid('s'),
+        name: st.name || '',
+        phone: st.phone || '',
+        extraPhones: st.extraPhones || [],
+        guardianPhone: st.guardianPhone || '',
+        guardianExtraPhones: st.guardianExtraPhones || [],
+        groupId: st.groupId || '',
+        ids: new Set()
+      };
+      unifiedList.push(u);
+      if(normName) keyToUnified.set(normName, u);
+    } else {
+      if(st.id) u.id = st.id; // تفضيل أحدث معرف من الشهر الحالي أو آخر شهر
+      if(st.name) u.name = st.name;
+      if(st.phone) u.phone = st.phone;
+      if(Array.isArray(st.extraPhones) && st.extraPhones.length) u.extraPhones = st.extraPhones;
+      if(st.guardianPhone) u.guardianPhone = st.guardianPhone;
+      if(Array.isArray(st.guardianExtraPhones) && st.guardianExtraPhones.length) u.guardianExtraPhones = st.guardianExtraPhones;
+      if(st.groupId) u.groupId = st.groupId;
+    }
+    if(st.id){
+      u.ids.add(st.id);
+      idToUnified.set(st.id, u);
+    }
+  }
+
+  // تسجيل طلاب الأرشيف ثم طلاب الشهر الحالي لكي تغلب بيانات ومعرّف الشهر الحالي
   months.forEach(m => {
-    m.students.forEach(st => {
-      if(!studentMap[st.id]) studentMap[st.id] = { id: st.id, name: st.name, phone: st.phone };
-      else { if(st.name) studentMap[st.id].name = st.name; if(st.phone) studentMap[st.id].phone = st.phone; }
-    });
+    (m.students || []).forEach(st => registerStudentInMap(st));
   });
 
-  const rows = Object.keys(studentMap).map(id => {
-    const st = studentMap[id];
+  const grandTotalSessions = months.reduce((acc, m) => acc + (m.sessions ? m.sessions.length : 0), 0);
+
+  const rows = unifiedList.map(u => {
+    const st = {
+      id: u.id,
+      name: u.name,
+      phone: u.phone,
+      extraPhones: u.extraPhones,
+      guardianPhone: u.guardianPhone,
+      guardianExtraPhones: u.guardianExtraPhones,
+      groupId: u.groupId
+    };
     let totalExamPctSum = 0;
     let totalExamCount = 0;
 
     const per = months.map(m => {
-      // 1. Attendance stats
-      const inMonth = (m.students || []).some(s => s.id === st.id);
-      const recs = (m.records && m.records[st.id]) || {};
-      const ps = pastSessions(m.sessions);
+      // العثور على كافة المعرفات المحتملة للطالب داخل هذا الشهر
+      const monthIds = Array.from(u.ids);
+      const normUName = normalizeForSearch(u.name || '');
+      const monthStudent = (m.students || []).find(s => u.ids.has(s.id) || (normUName && normalizeForSearch(s.name) === normUName));
+      if(monthStudent && monthStudent.id && !monthIds.includes(monthStudent.id)){
+        monthIds.unshift(monthStudent.id);
+      }
+      const inMonth = !!monthStudent;
+      const ps = m.sessions || [];
       const mEff = m.eff || effectiveStatuses(lesson);
+
       let done = 0;
       let hasAnyStatus = false;
       ps.forEach(s => {
-        if(recs[s.id] && recs[s.id].status){
+        let recVal = null;
+        for(const mid of monthIds){
+          if(m.records && m.records[mid] && m.records[mid][s.id] !== undefined){
+            recVal = m.records[mid][s.id];
+            break;
+          }
+        }
+        const stCode = extractRecStatus(recVal);
+        if(stCode){
           hasAnyStatus = true;
-          if(isPresentStatus(recs[s.id].status, mEff)) done++;
+          if(isPresentStatus(stCode, mEff)) done++;
         }
       });
+
       const total = ps.length;
-      const pct = total ? Math.round(done / total * 100) : 0;
+      const pct = total ? (done === total ? 100 : Math.min(99, Math.round(done / total * 100))) : 0;
       const attendedMonth = (done > 0);
       const enrolledInMonth = inMonth || hasAnyStatus;
 
       // 2. Exam stats for this month
       let mExamPctSum = 0;
       let mExamCount = 0;
-      const isHidden = (m.hiddenExamStudents || []).includes(st.id);
+      const isHidden = monthIds.some(mid => (m.hiddenExamStudents || []).includes(mid));
       if(!isHidden){
         (m.exams || []).forEach(ex => {
-          const isExcluded = !!(m.examExclusions && m.examExclusions[st.id] && m.examExclusions[st.id][ex.id]);
+          const isExcluded = monthIds.some(mid => !!(m.examExclusions && m.examExclusions[mid] && m.examExclusions[mid][ex.id]));
           if(isExcluded) return;
-          const scoreVal = (m.examScores && m.examScores[st.id] && m.examScores[st.id][ex.id]);
+          let scoreVal = undefined;
+          for(const mid of monthIds){
+            if(m.examScores && m.examScores[mid] && m.examScores[mid][ex.id] !== undefined && m.examScores[mid][ex.id] !== ''){
+              scoreVal = m.examScores[mid][ex.id];
+              break;
+            }
+          }
           if(scoreVal !== undefined && scoreVal !== '' && !isNaN(Number(scoreVal)) && ex.maxScore > 0){
             mExamPctSum += Math.round((Number(scoreVal) / ex.maxScore) * 100);
             mExamCount++;
@@ -6555,26 +6842,32 @@ function comprehensiveData(lesson, fromDate, toDate){
     });
 
     const totDone = per.reduce((acc, p) => acc + p.done, 0);
-    const grandTotalSessions = months.reduce((acc, m) => acc + pastSessions(m.sessions).length, 0);
     const tot = { done: totDone, total: grandTotalSessions };
-    const pct = grandTotalSessions ? Math.round(totDone / grandTotalSessions * 100) : 0;
+    const pct = grandTotalSessions ? (totDone === grandTotalSessions ? 100 : Math.min(99, Math.round(totDone / grandTotalSessions * 100))) : 0;
     const totExamPct = totalExamCount > 0 ? Math.round(totalExamPctSum / totalExamCount) : null;
 
-    return { st: st, per: per, tot: tot, pct: pct, totExamPct: totExamPct, totalExamCount: totalExamCount };
+    return { st: st, allIds: Array.from(u.ids), per: per, tot: tot, pct: pct, totExamPct: totExamPct, totalExamCount: totalExamCount };
   });
 
   rows.sort((x,y) => (y.pct - x.pct) || (y.tot.done - x.tot.done) || (x.st.name || '').localeCompare(y.st.name || '', 'ar'));
   return { months: months, rows: rows, range: { from: fromDate || '', to: toDate || '' } };
 }
 
+function compAttendanceColors(pct, missedCount){
+  const ind = attendanceIndicator(pct, missedCount);
+  if(ind && ind.id === 'ideal') return { bg: '#dcfce7', clr: '#166534', brd: '#86efac' };
+  if(ind && ind.id === 'watch') return { bg: '#fef9c3', clr: '#854d0e', brd: '#fde047' };
+  return { bg: '#fee2e2', clr: '#991b1b', brd: '#fca5a5' };
+}
+
 function showComprehensiveReport(lesson, initialMode){
   const allDates = [];
-  state.archive.filter(a => a.lessonId === lesson.id).forEach(a => {
-    (a.sessions||[]).forEach(s => { if(s.date) allDates.push(s.date); });
-    (a.exams||[]).forEach(ex => { if(ex.date) allDates.push(ex.date); });
+  findLessonArchives(lesson).forEach(a => {
+    (a.sessions||[]).forEach(s => { const n = normalizeComparableDate(s.date); if(n) allDates.push(n); });
+    (a.exams||[]).forEach(ex => { const n = normalizeComparableDate(ex.date); if(n) allDates.push(n); });
   });
-  (lesson.sessions||[]).forEach(s => { if(s.date) allDates.push(s.date); });
-  (lesson.exams||[]).forEach(ex => { if(ex.date) allDates.push(ex.date); });
+  (lesson.sessions||[]).forEach(s => { const n = normalizeComparableDate(s.date); if(n) allDates.push(n); });
+  (lesson.exams||[]).forEach(ex => { const n = normalizeComparableDate(ex.date); if(n) allDates.push(n); });
 
   const minDate = allDates.length ? allDates.reduce((a,b) => a < b ? a : b) : '';
   const maxDate = allDates.length ? allDates.reduce((a,b) => a > b ? a : b) : '';
@@ -6652,8 +6945,9 @@ function showComprehensiveReport(lesson, initialMode){
     let { months, rows } = curData;
     const compScope = $('#comp_student_scope') ? $('#comp_student_scope').value : 'current_month';
     const currentLessonIds = new Set(allLessonStudents.map(st => st.id));
+    const currentLessonNormNames = new Set(allLessonStudents.map(st => normalizeForSearch(st.name || '')).filter(Boolean));
     if(compScope === 'current_month'){
-      rows = rows.filter(r => currentLessonIds.has(r.st.id));
+      rows = rows.filter(r => currentLessonIds.has(r.st.id) || (r.allIds && r.allIds.some(aid => currentLessonIds.has(aid))) || currentLessonNormNames.has(normalizeForSearch(r.st.name || '')));
     } else if(compScope === 'attended'){
       rows = rows.filter(r => r.pct > 0 || (r.totExamPct !== null && r.totExamPct > 0));
     } else if(compScope === 'regular'){
@@ -6677,14 +6971,13 @@ function showComprehensiveReport(lesson, initialMode){
           if(!p.attendedMonth){
             t += '<td></td>';
           } else {
-            const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
-            const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
-            const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
-            t += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:6px;padding:3px 6px;min-width:40px;text-align:center"><div style="font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + ' / ' + p.total + '</div><div style="font-size:9.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+            const pClr = compAttendanceColors(p.pct, p.total - p.done);
+            t += '<td><div style="display:inline-block;background:' + pClr.bg + ';color:' + pClr.clr + ';border:1px solid ' + pClr.brd + ';border-radius:6px;padding:3px 6px;min-width:40px;text-align:center"><div style="font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + ' / ' + p.total + '</div><div style="font-size:9.5px;font-weight:700">' + p.pct + '%</div></div></td>';
           }
         });
-        const totBg = r.pct >= 90 ? '#dcfce7' : (r.pct >= 50 ? '#fef9c3' : '#fee2e2');
-        const totClr = r.pct >= 90 ? '#166534' : (r.pct >= 50 ? '#854d0e' : '#991b1b');
+        const totC = compAttendanceColors(r.pct, r.tot.total - r.tot.done);
+        const totBg = totC.bg;
+        const totClr = totC.clr;
         t += '<td><span style="display:inline-block;background:' + totBg + ';color:' + totClr + ';font-weight:800;padding:3px 8px;border-radius:6px;font-size:12px">' + r.pct + '%</span></td></tr>';
       });
     } else if(currentCompMode === 'exams'){
@@ -6801,7 +7094,22 @@ function showComprehensiveReport(lesson, initialMode){
   $('#compClose').onclick = closeModal;
 }
 
-/* ===== 📊 محرك تصدير جداول الإكسيل المنسقة والاحترافية (.xls) (v49) ===== */
+/* ===== 📊 محرك تصدير جداول الإكسيل النظيفة والقابلة للتعديل (.xls) (v52) ===== */
+function formatExcelStudentCell(st){
+  if(!st) return '';
+  const phones = [];
+  if(st.phone) phones.push(localPhone(st.phone));
+  (st.extraPhones || []).forEach(p => { if(p) phones.push(localPhone(p)); });
+  if(st.guardianPhone) phones.push('ولي الأمر: ' + localPhone(st.guardianPhone));
+  (st.guardianExtraPhones || []).forEach(p => { if(p) phones.push(localPhone(p)); });
+  const uniquePhones = Array.from(new Set(phones.filter(Boolean)));
+  let html = '<span class="st-name">' + esc(st.name || '') + '</span>';
+  uniquePhones.forEach(ph => {
+    html += '<br style="mso-data-placement:same-cell;"><span class="st-phone" style="mso-number-format:\'\\@\'">' + esc(ph) + '</span>';
+  });
+  return html;
+}
+
 function downloadExcelTable(tableHtml, filename, sheetName = 'تقرير'){
   const excelDoc = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">\n'
     + '<head>\n'
@@ -6822,24 +7130,20 @@ function downloadExcelTable(tableHtml, filename, sheetName = 'تقرير'){
     + '</xml>\n'
     + '<![endif]-->\n'
     + '<style>\n'
-    + '  body { font-family: Tahoma, Arial, sans-serif; direction: rtl; margin: 10px; }\n'
-    + '  table { border-collapse: collapse; direction: rtl; width: 100%; font-family: Tahoma, Arial, sans-serif; margin-top: 10px; }\n'
+    + '  body { font-family: Tahoma, Arial, sans-serif; direction: rtl; margin: 0; }\n'
+    + '  br { mso-data-placement: same-cell; }\n'
+    + '  table { border-collapse: collapse; direction: rtl; width: 100%; font-family: Tahoma, Arial, sans-serif; }\n'
     + '  th { background-color: #2E3A87; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; padding: 10px 8px; border: 1px solid #1e2440; white-space: nowrap; }\n'
-    + '  th.ord-th { background-color: #1e2558; color: #fbbf24; width: 40px; }\n'
-    + '  th.name-th { width: 190px; text-align: right; }\n'
-    + '  td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 10pt; vertical-align: middle; text-align: center; mso-number-format: "\\@"; }\n'
-    + '  td.ord-td { background-color: #f8fafc; font-weight: bold; color: #475569; width: 40px; }\n'
-    + '  td.name-td { text-align: right; width: 190px; }\n'
-    + '  .st-name { font-weight: bold; color: #1e293b; font-size: 10.5pt; display: block; }\n'
-    + '  .st-phone { font-size: 8.5pt; color: #64748b; direction: ltr; font-family: Consolas, monospace; mso-number-format: "\\@"; display: block; white-space: nowrap; margin-top: 3px; }\n'
+    + '  th.name-th { width: 210px; text-align: right; }\n'
+    + '  td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 10pt; vertical-align: middle; text-align: center; mso-number-format: "\\@"; white-space: normal; }\n'
+    + '  td.name-td { text-align: right; width: 210px; vertical-align: top; white-space: normal; }\n'
+    + '  .st-name { font-weight: bold; color: #1e293b; font-size: 10.5pt; }\n'
+    + '  .st-phone { font-size: 8.5pt; color: #475569; direction: ltr; font-family: Consolas, monospace; mso-number-format: "\\@"; white-space: nowrap; }\n'
     + '  .fraction { font-size: 10pt; font-weight: bold; color: #1e293b; mso-number-format: "\\@"; }\n'
     + '  .pill-excellent { background-color: #dcfce7; color: #166534; font-weight: bold; }\n'
     + '  .pill-medium { background-color: #fef9c3; color: #854d0e; font-weight: bold; }\n'
     + '  .pill-warning { background-color: #fee2e2; color: #991b1b; font-weight: bold; }\n'
-    + '  .pill-badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 9pt; }\n'
-    + '  .grp-row { background-color: #f1f5f9; color: #1e293b; font-weight: bold; text-align: right; font-size: 11pt; padding: 8px 12px; border-top: 2px solid #cbd5e1; }\n'
-    + '  .title-header { font-size: 15pt; font-weight: bold; color: #2E3A87; text-align: center; padding: 12px; border: none; }\n'
-    + '  .sub-header { font-size: 11pt; color: #64748b; text-align: center; padding: 4px; border: none; }\n'
+    + '  .pill-badge { font-size: 9pt; font-weight: bold; }\n'
     + '  tr:nth-child(even) td { background-color: #f8fafc; }\n'
     + '  tr:nth-child(even) td.pill-excellent { background-color: #dcfce7; }\n'
     + '  tr:nth-child(even) td.pill-medium { background-color: #fef9c3; }\n'
@@ -6860,13 +7164,9 @@ function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
   const { months, rows } = data;
   const safe = (lesson.name || 'درس').replace(/[^\w\u0600-\u06FF ]/g, '');
   const modeSuffix = compMode === 'exams' ? '_اختبارات' : (compMode === 'combined' ? '_مدمج' : '_حضور');
-  const modeTitle = compMode === 'exams' ? 'درجات ومتوسط الاختبارات' : (compMode === 'combined' ? 'نسب الحضور ودرجات الاختبارات (مدمج)' : 'نسب الحضور');
 
   let tableHtml = '<table dir="rtl"><thead>';
-  tableHtml += '<tr><td colspan="' + (2 + (groupByGroups ? 1 : 0) + months.length + 1) + '" class="title-header">' + esc(APP_NAME) + '</td></tr>';
-  tableHtml += '<tr><td colspan="' + (2 + (groupByGroups ? 1 : 0) + months.length + 1) + '" class="sub-header">تقرير شامل — ' + esc(lesson.name) + ' — ' + modeTitle + ' عبر ' + months.length + ' شهر' + (data.range && (data.range.from || data.range.to) ? ' (من ' + (data.range.from || 'البداية') + ' إلى ' + (data.range.to || 'الآن') + ')' : '') + '</td></tr>';
-
-  tableHtml += '<tr><th class="ord-th">م</th><th class="name-th">اسم الطالب</th>';
+  tableHtml += '<tr><th class="name-th">اسم الطالب</th>';
   if(groupByGroups) tableHtml += '<th>المجموعة</th>';
 
   if(compMode === 'attendance'){
@@ -6876,7 +7176,7 @@ function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
     months.forEach(a => tableHtml += '<th>اختبارات ' + a.monthNumber + '/' + a.year + '</th>');
     tableHtml += '<th>متوسط الاختبارات %</th>';
   } else {
-    months.forEach(a => tableHtml += '<th>شهر ' + a.monthNumber + '/' + a.year + '<br>(حضور / اختبارات)</th>');
+    months.forEach(a => tableHtml += '<th>شهر ' + a.monthNumber + '/' + a.year + '<br style="mso-data-placement:same-cell;">(حضور / اختبارات)</th>');
     tableHtml += '<th>الإجمالي الكلي</th>';
   }
   tableHtml += '</tr></thead><tbody>';
@@ -6892,16 +7192,11 @@ function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
     groupsToIterate = [{ name: '', list: rows }];
   }
 
-  let globalOrderIdx = 0;
   groupsToIterate.forEach(sec => {
     if(sec.list.length === 0) return;
-    if(groupByGroups && sec.name){
-      tableHtml += '<tr><td colspan="' + (2 + (groupByGroups ? 1 : 0) + months.length + 1) + '" class="grp-row">👥 مجموعة: ' + esc(sec.name) + ' (' + sec.list.length + ' طالب)</td></tr>';
-    }
     sec.list.forEach((r) => {
-      globalOrderIdx++;
-      tableHtml += '<tr><td class="ord-td">' + globalOrderIdx + '</td>';
-      tableHtml += '<td class="name-td"><span class="st-name">' + esc(r.st.name) + '</span><span class="st-phone">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      tableHtml += '<tr>';
+      tableHtml += '<td class="name-td" style="mso-number-format:\'\\@\'">' + formatExcelStudentCell(r.st) + '</td>';
       if(groupByGroups) tableHtml += '<td>' + esc(sec.name || '-') + '</td>';
 
       if(compMode === 'attendance'){
@@ -6909,19 +7204,19 @@ function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
           if(!p.attendedMonth){
             tableHtml += '<td style="background:#ffffff;mso-number-format:\'\\@\'"></td>';
           } else {
-            const pillClass = p.pct >= 90 ? 'pill-excellent' : (p.pct >= 50 ? 'pill-medium' : 'pill-warning');
-            tableHtml += '<td class="' + pillClass + '" style="mso-number-format:\'\\@\'"><div class="fraction" style="mso-number-format:\'\\@\'">' + p.done + ' / ' + p.total + '</div><div class="pill-badge">' + p.pct + '%</div></td>';
+            const pillClass = p.pct >= 100 ? 'pill-excellent' : (p.pct >= 50 ? 'pill-medium' : 'pill-warning');
+            tableHtml += '<td class="' + pillClass + '" style="mso-number-format:\'\\@\'"><span class="fraction" style="mso-number-format:\'\\@\'">' + p.done + ' / ' + p.total + '</span><br style="mso-data-placement:same-cell;"><span class="pill-badge">' + p.pct + '%</span></td>';
           }
         });
-        const totClass = r.pct >= 90 ? 'pill-excellent' : (r.pct >= 50 ? 'pill-medium' : 'pill-warning');
+        const totClass = r.pct >= 100 ? 'pill-excellent' : (r.pct >= 50 ? 'pill-medium' : 'pill-warning');
         tableHtml += '<td class="' + totClass + '" style="mso-number-format:\'\\@\'"><span class="fraction">' + r.pct + '%</span></td>';
       } else if(compMode === 'exams'){
         r.per.forEach(p => {
           if(p.isHiddenFromExams){
-            tableHtml += '<td style="color:#dc2626;font-weight:bold;mso-number-format:\'\\@\'">🚫 مستبعد</td>';
+            tableHtml += '<td style="color:#dc2626;font-weight:bold;mso-number-format:\'\\@\'">مستبعد</td>';
           } else if(p.examAvgPct !== null){
             const exPill = p.examAvgPct >= 50 ? 'pill-excellent' : 'pill-warning';
-            tableHtml += '<td class="' + exPill + '" style="mso-number-format:\'\\@\'"><div class="fraction" style="mso-number-format:\'\\@\'">' + p.examAvgPct + '%</div><div style="font-size:8.5pt;color:#64748b">(' + p.examCount + ' اختبار)</div></td>';
+            tableHtml += '<td class="' + exPill + '" style="mso-number-format:\'\\@\'"><span class="fraction" style="mso-number-format:\'\\@\'">' + p.examAvgPct + '%</span><br style="mso-data-placement:same-cell;"><span style="font-size:8.5pt;color:#64748b">(' + p.examCount + ' اختبار)</span></td>';
           } else {
             tableHtml += '<td style="background:#ffffff;mso-number-format:\'\\@\'"></td>';
           }
@@ -6933,14 +7228,14 @@ function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
           if(!p.attendedMonth && p.examAvgPct === null && !p.isHiddenFromExams){
             tableHtml += '<td style="background:#ffffff;mso-number-format:\'\\@\'"></td>';
           } else {
-            const exStr = p.isHiddenFromExams ? '🚫 مستبعد' : (p.examAvgPct !== null ? p.examAvgPct + '%' : '-');
-            const attPill = p.pct >= 90 ? 'pill-excellent' : (p.pct >= 50 ? 'pill-medium' : 'pill-warning');
+            const exStr = p.isHiddenFromExams ? 'مستبعد' : (p.examAvgPct !== null ? p.examAvgPct + '%' : '-');
+            const attPill = p.pct >= 100 ? 'pill-excellent' : (p.pct >= 50 ? 'pill-medium' : 'pill-warning');
             const attPart = p.attendedMonth ? ('ح: ' + p.done + ' / ' + p.total + ' (' + p.pct + '%)') : 'ح: -';
-            tableHtml += '<td class="' + (p.attendedMonth ? attPill : '') + '" style="mso-number-format:\'\\@\'"><div class="fraction" style="mso-number-format:\'\\@\'">' + attPart + '</div><div style="font-size:8.5pt">اخت: ' + exStr + '</div></td>';
+            tableHtml += '<td class="' + (p.attendedMonth ? attPill : '') + '" style="mso-number-format:\'\\@\'"><span class="fraction" style="mso-number-format:\'\\@\'">' + attPart + '</span><br style="mso-data-placement:same-cell;"><span style="font-size:8.5pt">اخت: ' + exStr + '</span></td>';
           }
         });
-        const totClass = r.pct >= 90 ? 'pill-excellent' : (r.pct >= 50 ? 'pill-medium' : 'pill-warning');
-        tableHtml += '<td class="' + totClass + '" style="mso-number-format:\'\\@\'"><div class="fraction" style="mso-number-format:\'\\@\'">' + (r.pct > 0 ? 'ح: ' + r.pct + '%' : '-') + '</div><div style="font-size:8.5pt">اخت: ' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '</div></td>';
+        const totClass = r.pct >= 100 ? 'pill-excellent' : (r.pct >= 50 ? 'pill-medium' : 'pill-warning');
+        tableHtml += '<td class="' + totClass + '" style="mso-number-format:\'\\@\'"><span class="fraction" style="mso-number-format:\'\\@\'">' + (r.pct > 0 ? 'ح: ' + r.pct + '%' : '-') + '</span><br style="mso-data-placement:same-cell;"><span style="font-size:8.5pt">اخت: ' + (r.totExamPct !== null ? r.totExamPct + '%' : '-') + '</span></td>';
       }
       tableHtml += '</tr>';
     });
@@ -7001,14 +7296,13 @@ function printComprehensiveReport(lesson, data, mode, groupByGroups){
           if(!p.attendedMonth){
             html += '<td style="background:#ffffff"></td>';
           } else {
-            const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
-            const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
-            const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
-            html += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:4px;padding:1px 3px;min-width:32px;text-align:center"><div style="font-size:7.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + ' / ' + p.total + '</div><div style="font-size:6.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+            const pClr = compAttendanceColors(p.pct, p.total - p.done);
+            html += '<td><div style="display:inline-block;background:' + pClr.bg + ';color:' + pClr.clr + ';border:1px solid ' + pClr.brd + ';border-radius:4px;padding:1px 3px;min-width:32px;text-align:center"><div style="font-size:7.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + ' / ' + p.total + '</div><div style="font-size:6.5px;font-weight:700">' + p.pct + '%</div></div></td>';
           }
         });
-        const totBg = r.pct >= 90 ? '#dcfce7' : (r.pct >= 50 ? '#fef9c3' : '#fee2e2');
-        const totClr = r.pct >= 90 ? '#166534' : (r.pct >= 50 ? '#854d0e' : '#991b1b');
+        const totC = compAttendanceColors(r.pct, r.tot.total - r.tot.done);
+        const totBg = totC.bg;
+        const totClr = totC.clr;
         html += '<td><span style="display:inline-block;background:' + totBg + ';color:' + totClr + ';font-weight:800;padding:2px 5px;border-radius:4px;font-size:8px">' + r.pct + '%</span></td>';
       } else if(compMode === 'exams'){
         r.per.forEach(p => {
@@ -7063,14 +7357,13 @@ function downloadComprehensivePrintableHTML(lesson, data, mode){
         if(!p.attendedMonth){
           html += '<td style="background:#ffffff"></td>';
         } else {
-          const pillBg = p.pct >= 90 ? '#dcfce7' : (p.pct >= 50 ? '#fef9c3' : '#fee2e2');
-          const pillClr = p.pct >= 90 ? '#166534' : (p.pct >= 50 ? '#854d0e' : '#991b1b');
-          const pillBrd = p.pct >= 90 ? '#86efac' : (p.pct >= 50 ? '#fde047' : '#fca5a5');
-          html += '<td><div style="display:inline-block;background:' + pillBg + ';color:' + pillClr + ';border:1px solid ' + pillBrd + ';border-radius:4px;padding:1px 3px;min-width:32px;text-align:center"><div style="font-size:7.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + ' / ' + p.total + '</div><div style="font-size:6.5px;font-weight:700">' + p.pct + '%</div></div></td>';
+          const pClr = compAttendanceColors(p.pct, p.total - p.done);
+          html += '<td><div style="display:inline-block;background:' + pClr.bg + ';color:' + pClr.clr + ';border:1px solid ' + pClr.brd + ';border-radius:4px;padding:1px 3px;min-width:32px;text-align:center"><div style="font-size:7.5px;font-weight:800;font-variant-numeric:tabular-nums">' + p.done + ' / ' + p.total + '</div><div style="font-size:6.5px;font-weight:700">' + p.pct + '%</div></div></td>';
         }
       });
-      const totBg = r.pct >= 90 ? '#dcfce7' : (r.pct >= 50 ? '#fef9c3' : '#fee2e2');
-      const totClr = r.pct >= 90 ? '#166534' : (r.pct >= 50 ? '#854d0e' : '#991b1b');
+      const totC = compAttendanceColors(r.pct, r.tot.total - r.tot.done);
+      const totBg = totC.bg;
+      const totClr = totC.clr;
       html += '<td><span style="display:inline-block;background:' + totBg + ';color:' + totClr + ';font-weight:800;padding:2px 5px;border-radius:4px;font-size:8px">' + r.pct + '%</span></td></tr>';
     });
   } else if(compMode === 'exams'){
@@ -7089,8 +7382,13 @@ function downloadComprehensivePrintableHTML(lesson, data, mode){
     rows.forEach((r, i) => {
       html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
       r.per.forEach(p => {
-        const exStr = p.isHiddenFromExams ? '🚫' : (p.examAvgPct !== null ? p.examAvgPct + '%' : '-');
-        html += '<td style="line-height:1.2">ح: ' + p.pct + '%<br>اخت: ' + exStr + '</td>';
+        if(!p.attendedMonth && p.examAvgPct === null && !p.isHiddenFromExams){
+          html += '<td style="background:#ffffff"></td>';
+        } else {
+          const exStr = p.isHiddenFromExams ? '🚫' : (p.examAvgPct !== null ? p.examAvgPct + '%' : '-');
+          const attPart = p.attendedMonth ? ('ح: ' + p.pct + '%') : 'ح: -';
+          html += '<td style="line-height:1.2">' + attPart + '<br>اخت: ' + exStr + '</td>';
+        }
       });
       const totExHtml = r.totExamPct !== null ? '<b style="color:#15803d">' + r.totExamPct + '%</b>' : '<span style="color:#94a3b8">-</span>';
       html += '<td style="line-height:1.2">ح: <b>' + r.pct + '%</b><br>اخت: ' + totExHtml + '</td></tr>';
@@ -7181,29 +7479,20 @@ function exportExamsCSV(lesson, groupMode){
   }
 
   const safe = (lesson.name || 'درس').replace(/[^\w\u0600-\u06FF ]/g, '');
-  const totalCols = 2 + (isGrouped ? 1 : 0) + exams.length + 1 + 1;
   let tableHtml = '<table dir="rtl"><thead>';
-  tableHtml += '<tr><td colspan="' + totalCols + '" class="title-header">' + esc(APP_NAME) + '</td></tr>';
-  tableHtml += '<tr><td colspan="' + totalCols + '" class="sub-header">تقرير درجات الاختبارات — ' + esc(lesson.name) + (groupSuffix ? ' (' + esc(groupSuffix.replace(/_/g, ' ')) + ')' : '') + '</td></tr>';
-
-  tableHtml += '<tr><th class="ord-th">م</th><th class="name-th">اسم الطالب</th>';
+  tableHtml += '<tr><th class="name-th">اسم الطالب</th>';
   if(isGrouped) tableHtml += '<th>المجموعة</th>';
-  exams.forEach(ex => tableHtml += '<th>' + esc(ex.name) + '<br><span style="font-size:8.5pt">(من ' + ex.maxScore + ')</span></th>');
+  exams.forEach(ex => tableHtml += '<th>' + esc(ex.name) + '<br style="mso-data-placement:same-cell;"><span style="font-size:8.5pt">(من ' + ex.maxScore + ')</span></th>');
   tableHtml += '<th>المتوسط الكلي %</th><th>ملاحظات الاختبارات</th></tr></thead><tbody>';
 
-  let globalExIdx = 0;
   groupsToIterate.forEach(sec => {
     if(sec.list.length === 0) return;
-    if(isGrouped && sec.name){
-      tableHtml += '<tr><td colspan="' + totalCols + '" class="grp-row">👥 مجموعة: ' + esc(sec.name) + ' (' + sec.list.length + ' طالب)</td></tr>';
-    }
     sec.list.forEach((st) => {
-      globalExIdx++;
       const studentScores = (lesson.examScores && lesson.examScores[st.id]) || {};
       const exclusions = (lesson.examExclusions && lesson.examExclusions[st.id]) || {};
 
-      tableHtml += '<tr><td class="ord-td">' + globalExIdx + '</td>';
-      tableHtml += '<td class="name-td"><span class="st-name">' + esc(st.name) + '</span><span class="st-phone">' + esc(localPhone(st.phone)) + '</span></td>';
+      tableHtml += '<tr>';
+      tableHtml += '<td class="name-td" style="mso-number-format:\'\\@\'">' + formatExcelStudentCell(st) + '</td>';
       if(isGrouped) tableHtml += '<td>' + esc(sec.name || '-') + '</td>';
 
       let sumPct = 0;
@@ -7211,7 +7500,7 @@ function exportExamsCSV(lesson, groupMode){
 
       exams.forEach(ex => {
         if(exclusions[ex.id]){
-          tableHtml += '<td style="color:#dc2626;font-weight:bold">🚫 مستبعد</td>';
+          tableHtml += '<td style="color:#dc2626;font-weight:bold;mso-number-format:\'\\@\'">مستبعد</td>';
         } else if(studentScores[ex.id] !== undefined && studentScores[ex.id] !== null && studentScores[ex.id] !== ''){
           const sc = Number(studentScores[ex.id]);
           const pct = ex.maxScore > 0 ? Math.round((sc / ex.maxScore) * 100) : 0;
@@ -7220,9 +7509,9 @@ function exportExamsCSV(lesson, groupMode){
             countExams++;
           }
           const scoreClass = pct >= 50 ? 'pill-excellent' : 'pill-warning';
-          tableHtml += '<td class="' + scoreClass + '" style="mso-number-format:\'\\@\'"><div class="fraction" style="mso-number-format:\'\\@\'">' + sc + ' / ' + ex.maxScore + '</div><div class="pill-badge">' + pct + '%</div></td>';
+          tableHtml += '<td class="' + scoreClass + '" style="mso-number-format:\'\\@\'"><span class="fraction" style="mso-number-format:\'\\@\'">' + sc + ' / ' + ex.maxScore + '</span><br style="mso-data-placement:same-cell;"><span class="pill-badge">' + pct + '%</span></td>';
         } else {
-          tableHtml += '<td style="color:#94a3b8">-</td>';
+          tableHtml += '<td style="color:#94a3b8;mso-number-format:\'\\@\'"></td>';
         }
       });
 
@@ -7448,51 +7737,47 @@ function exportCSV(students, sessions, records, title, statuses, groupByGroups){
     groupsToIterate = [{ name: '', list: students }];
   }
 
-  const totalCols = 2 + (groupByGroups ? 1 : 0) + sd.customFields.length + sessions.length + 1 + stList.length + 1;
   let tableHtml = '<table dir="rtl"><thead>';
-  tableHtml += '<tr><td colspan="' + totalCols + '" class="title-header">' + esc(APP_NAME) + '</td></tr>';
-  tableHtml += '<tr><td colspan="' + totalCols + '" class="sub-header">تقرير الحضور والغياب — ' + esc(title) + (groupByGroups ? ' (مقسم بالمجموعات)' : '') + '</td></tr>';
-
-  tableHtml += '<tr><th class="ord-th">م</th><th class="name-th">' + esc(sd.studentLabel || 'اسم الطالب') + '</th>';
+  tableHtml += '<tr><th class="name-th">' + esc(sd.studentLabel || 'اسم الطالب') + '</th>';
   if(groupByGroups) tableHtml += '<th>المجموعة</th>';
   sd.customFields.forEach(f => tableHtml += '<th>' + esc(f.label) + '</th>');
-  sessions.forEach(s => tableHtml += '<th>' + esc(s.label) + (s.dateLabel ? '<br><span style="font-size:8.5pt">' + esc(s.dateLabel) + '</span>' : '') + (s.event ? '<br><span style="font-size:7.5pt;color:#fbbf24">[' + esc(s.event) + ']</span>' : '') + '</th>');
+  sessions.forEach(s => tableHtml += '<th>' + esc(s.label) + (s.dateLabel ? '<br style="mso-data-placement:same-cell;"><span style="font-size:8.5pt">' + esc(s.dateLabel) + '</span>' : '') + (s.event ? '<br style="mso-data-placement:same-cell;"><span style="font-size:7.5pt;color:#fbbf24">[' + esc(s.event) + ']</span>' : '') + '</th>');
   tableHtml += '<th>' + esc(sd.notesLabel || 'ملاحظات') + '</th>';
   stList.forEach(s => tableHtml += '<th>' + esc(s.label) + '</th>');
   tableHtml += '<th>نسبة الحضور %</th></tr></thead><tbody>';
 
-  let globalIdx = 0;
+  const calcSessionsForPct = heldSessions(sessions, records, false);
   groupsToIterate.forEach(sec => {
     if(sec.list.length === 0) return;
-    if(groupByGroups && sec.name){
-      tableHtml += '<tr><td colspan="' + totalCols + '" class="grp-row">👥 مجموعة: ' + esc(sec.name) + ' (' + sec.list.length + ' طالب)</td></tr>';
-    }
-    const rows = computeStats(sec.list, sessions, records, statuses);
+    const rows = computeStats(sec.list, sessions, records, stList);
     rows.forEach((r) => {
-      globalIdx++;
-      tableHtml += '<tr><td class="ord-td">' + globalIdx + '</td>';
-      tableHtml += '<td class="name-td"><span class="st-name">' + esc(r.st.name) + '</span><span class="st-phone">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      tableHtml += '<tr>';
+      tableHtml += '<td class="name-td" style="mso-number-format:\'\\@\'">' + formatExcelStudentCell(r.st) + '</td>';
       if(groupByGroups) tableHtml += '<td>' + esc(sec.name || '-') + '</td>';
       sd.customFields.forEach(f => tableHtml += '<td>' + esc((r.st.fields && r.st.fields[f.id]) || '') + '</td>');
 
       sessions.forEach(s => {
-        const rec = (records[r.st.id] && records[r.st.id][s.id]) || {};
-        const stObj = rec.status ? stList.find(x => x.id === rec.status) : null;
-        const lbl = stObj ? stObj.label : '-';
+        const rawRec = records[r.st.id] && records[r.st.id][s.id];
+        const statusVal = extractRecStatus(rawRec);
+        const noteVal = extractRecNote(rawRec);
+        const stObj = statusVal ? (stList.find(x => x.id === statusVal) || findStatusObjAcrossLists(statusVal, stList)) : null;
+        const lbl = stObj ? stObj.label : (statusVal || '-');
         let cellClass = '';
-        if(isPresentStatus(rec.status, stList)) cellClass = 'pill-excellent';
-        else if(isApologyStatus(rec.status, stList)) cellClass = 'pill-medium';
-        else if(isAbsentStatus(rec.status, stList)) cellClass = 'pill-warning';
+        if(isPresentStatus(statusVal, stList)) cellClass = 'pill-excellent';
+        else if(isApologyStatus(statusVal, stList)) cellClass = 'pill-medium';
+        else if(isAbsentStatus(statusVal, stList)) cellClass = 'pill-warning';
 
-        tableHtml += '<td class="' + cellClass + '"><div class="fraction">' + esc(lbl) + '</div>' + (rec.note ? '<div style="font-size:8pt;color:#b45309">' + esc(rec.note) + '</div>' : '') + '</td>';
+        tableHtml += '<td class="' + cellClass + '" style="mso-number-format:\'\\@\'"><span class="fraction">' + esc(lbl) + '</span>' + (noteVal ? '<br style="mso-data-placement:same-cell;"><span style="font-size:8pt;color:#b45309">' + esc(noteVal) + '</span>' : '') + '</td>';
       });
 
       const note = (records[r.st.id] && records[r.st.id]['__note__']) || '';
       tableHtml += '<td>' + esc(note) + '</td>';
       stList.forEach(s => tableHtml += '<td><b>' + (r.counts[s.id] || 0) + '</b></td>');
 
-      const totClass = r.pct >= 90 ? 'pill-excellent' : (r.pct >= 50 ? 'pill-medium' : 'pill-warning');
-      tableHtml += '<td class="' + totClass + '"><span class="fraction">' + r.pct + '%</span></td></tr>';
+      const heldCount = calcSessionsForPct.length || sessions.length;
+      const effPct = heldCount ? (r.done >= heldCount ? 100 : Math.min(99, Math.round(r.done / heldCount * 100))) : r.pct;
+      const totClass = effPct >= 100 ? 'pill-excellent' : (effPct >= 50 ? 'pill-medium' : 'pill-warning');
+      tableHtml += '<td class="' + totClass + '" style="mso-number-format:\'\\@\'"><span class="fraction">' + effPct + '%</span></td></tr>';
     });
   });
 
@@ -7692,18 +7977,14 @@ function exportBlankSheetExcel(lesson){
   const title = lesson.name + ' - ' + monthTitle + (yearLabel ? ' ' + yearLabel : '');
   const safe = (title || 'حضور').replace(/[^\w\u0600-\u06FF ]/g, '');
 
-  const totalCols = 2 + sessions.length + 1;
   let tableHtml = '<table dir="rtl"><thead>';
-  tableHtml += '<tr><td colspan="' + totalCols + '" class="title-header">' + esc(APP_NAME) + '</td></tr>';
-  tableHtml += '<tr><td colspan="' + totalCols + '" class="sub-header">ورقة حضور فارغة — ' + esc(title) + '</td></tr>';
-
-  tableHtml += '<tr><th class="ord-th">م</th><th class="name-th">اسم الطالب</th>';
-  sessions.forEach(s => tableHtml += '<th>' + esc(s.label) + (s.dateLabel ? '<br><span style="font-size:8.5pt">' + esc(s.dateLabel) + '</span>' : '') + (s.event ? '<br><span style="font-size:7.5pt;color:#fbbf24">[' + esc(s.event) + ']</span>' : '') + '</th>');
+  tableHtml += '<tr><th class="name-th">اسم الطالب</th>';
+  sessions.forEach(s => tableHtml += '<th>' + esc(s.label) + (s.dateLabel ? '<br style="mso-data-placement:same-cell;"><span style="font-size:8.5pt">' + esc(s.dateLabel) + '</span>' : '') + (s.event ? '<br style="mso-data-placement:same-cell;"><span style="font-size:7.5pt;color:#fbbf24">[' + esc(s.event) + ']</span>' : '') + '</th>');
   tableHtml += '<th>' + esc(sd.notesLabel || 'ملاحظات') + '</th></tr></thead><tbody>';
 
-  students.forEach((st, i) => {
-    tableHtml += '<tr><td class="ord-td">' + (i + 1) + '</td>';
-    tableHtml += '<td class="name-td"><span class="st-name">' + esc(st.name) + '</span><span class="st-phone">' + esc(localPhone(st.phone || '')) + '</span></td>';
+  students.forEach((st) => {
+    tableHtml += '<tr>';
+    tableHtml += '<td class="name-td" style="mso-number-format:\'\\@\'">' + formatExcelStudentCell(st) + '</td>';
     sessions.forEach(() => tableHtml += '<td style="background:#ffffff;height:28px"></td>');
     tableHtml += '<td style="background:#ffffff"></td></tr>';
   });
@@ -7750,9 +8031,12 @@ function buildReportHTML(students, sessions, records, rows, title, statuses, gro
       html += '<tr><td class="ord-col">'+globalRepIdx+'</td><td class="r-name">'+esc(st.name)+'<br><span style="font-weight:400;font-size:7px;color:#64748b;direction:ltr">'+esc(localPhone(st.phone))+'</span></td>';
       sd.customFields.forEach(f => html += '<td>'+esc((st.fields && st.fields[f.id]) || '')+'</td>');
       sessions.forEach(s => {
-        const rec = (records[st.id] && records[st.id][s.id]) || {};
-        const lbl = rec.status ? (stList.find(x=>x.id===rec.status)||{}).label || '' : '';
-        html += '<td>'+esc(lbl||'-') + (rec.note ? '<br><span style="font-size:7px;color:#b45309">'+esc(rec.note)+'</span>' : '') + '</td>';
+        const rawRec = records[st.id] && records[st.id][s.id];
+        const statusVal = extractRecStatus(rawRec);
+        const noteVal = extractRecNote(rawRec);
+        const stObj = statusVal ? (stList.find(x=>x.id===statusVal) || findStatusObjAcrossLists(statusVal, stList)) : null;
+        const lbl = stObj ? stObj.label : statusVal;
+        html += '<td>'+esc(lbl||'-') + (noteVal ? '<br><span style="font-size:7px;color:#b45309">'+esc(noteVal)+'</span>' : '') + '</td>';
       });
       const note = (records[st.id] && records[st.id]['__note__']) || '';
       html += '<td>'+esc(note)+'</td></tr>';
@@ -9484,6 +9768,9 @@ function restoreArchiveMonth(idx){
         examExclusions: JSON.parse(JSON.stringify(L.examExclusions || {})),
         hiddenExamStudents: JSON.parse(JSON.stringify(L.hiddenExamStudents || [])),
         examGroups: JSON.parse(JSON.stringify(L.examGroups || [])),
+        groups: JSON.parse(JSON.stringify(L.groups || [])),
+        statuses: L.statuses ? JSON.parse(JSON.stringify(L.statuses)) : (L.statusLabels ? effectiveStatuses(L) : undefined),
+        statusLabels: L.statusLabels ? JSON.parse(JSON.stringify(L.statusLabels)) : {},
         archivedAt: new Date().toISOString()
       });
     } else {
@@ -9646,7 +9933,8 @@ function waHrefNumber(phone, text, type){
 
 /* ---------- تقرير الشهر كرسالة واتساب ---------- */
 function buildMonthReportText(name, monthNumber, year, students, sessions, records, statuses, lessonObj, groupByGroups){
-  const ps = pastSessions(sessions);
+  const held = heldSessions(sessions, records, false);
+  const ps = held.length ? held : pastSessions(sessions);
   const L = lessonObj || curLesson();
   const groups = (L && Array.isArray(L.groups)) ? L.groups : [];
   const isGrouped = groupByGroups && groups.length > 0;
@@ -9854,8 +10142,8 @@ function sessionSummary(lesson, session, statuses){
   };
   const groups = {};
   lesson.students.forEach(st => {
-    const rec = (lesson.records[st.id] && lesson.records[st.id][session.id]) || {};
-    const key = rec.status || '__none__';
+    const rawRec = lesson.records[st.id] && lesson.records[st.id][session.id];
+    const key = extractRecStatus(rawRec) || '__none__';
     if(!groups[key]) groups[key] = [];
     groups[key].push(st.name);
   });
@@ -9904,58 +10192,71 @@ function sessionSummary(lesson, session, statuses){
 
 /* ---------- ملخص حضور الطالب ---------- */
 function buildStudentSummaryText(lesson, student, includeAll){
-  const eff = effectiveStatuses(lesson);
-  const labelOf = (id) => { const st = eff.find(x => x.id === id); return st ? st.label : id; };
-  const iconMap = { st_done:'✅ ' + labelOf('st_done'), st_apology:'😢 ' + labelOf('st_apology'), st_noanswer:'❌ ' + labelOf('st_noanswer') };
   const lessonId = lesson.lessonId || lesson.id;
   const lessonName = lesson.lessonName || lesson.name || 'درس';
   const months = [];
+  const pushMonth = (src, isArch) => {
+    if(!src) return;
+    const held = heldSessions(src.sessions || [], src.records || {}, isArch);
+    const sessList = held.length ? held : pastSessions(src.sessions || []);
+    months.push({
+      title: 'شهر ' + src.monthNumber + '/' + src.year,
+      sessions: sessList,
+      container: src,
+      eff: effectiveStatuses(src)
+    });
+  };
   if(includeAll){
-    (state.archive || []).filter(a => (a.lessonId === lessonId || a.id === lessonId))
-      .sort((a,b) => (a.year - b.year) || (a.monthNumber - b.monthNumber))
-      .forEach(a => {
-        months.push({ title: 'شهر ' + a.monthNumber + '/' + a.year, sessions: pastSessions(a.sessions || []), records: (a.records && a.records[student.id]) || {} });
-      });
+    findLessonArchives(lesson)
+      .slice()
+      .sort((a,b) => ((Number(a.year)||0) - (Number(b.year)||0)) || ((Number(a.monthNumber)||0) - (Number(b.monthNumber)||0)))
+      .forEach(a => pushMonth(a, true));
     const curL = state.lessons.find(x => x.id === lessonId);
-    if(curL && curL !== lesson){
-      months.push({ title: 'شهر ' + curL.monthNumber + '/' + curL.year, sessions: pastSessions(curL.sessions || []), records: (curL.records && curL.records[student.id]) || {} });
-    }
+    if(curL && curL !== lesson) pushMonth(curL, false);
   }
   if(!includeAll || !months.some(m => m.title === ('شهر ' + lesson.monthNumber + '/' + lesson.year))){
-    months.push({ title: 'شهر ' + lesson.monthNumber + '/' + lesson.year, sessions: pastSessions(lesson.sessions || []), records: (lesson.records && lesson.records[student.id]) || {} });
+    pushMonth(lesson, !!lesson.lessonId && !state.lessons.some(x => x === lesson));
   }
   let text = '📋 ملخص حضور الطالب: ' + student.name + '\n';
   text += '📌 ' + lessonName + '\n';
   let totalDone = 0, totalSessions = 0;
   months.forEach(m => {
+    const mEff = m.eff || state.settings.statuses;
+    const labelOf = (id) => { const st = mEff.find(x => x.id === id) || findStatusObjAcrossLists(id, mEff); return st ? st.label : id; };
+    const iconOf = (id) => {
+      if(isPresentStatus(id, mEff)) return '✅ ' + labelOf(id);
+      if(isApologyStatus(id, mEff)) return '😢 ' + labelOf(id);
+      if(isAbsentStatus(id, mEff)) return '❌ ' + labelOf(id);
+      return '• ' + labelOf(id);
+    };
     const groups = {};
     let done = 0;
     (m.sessions || []).forEach(s => {
-      let rec = m.records[s.id] || {};
-      if(typeof rec === 'string') rec = { status: rec };
-      const key = rec.status || '__none__';
+      const rawRec = getStudentRecordInContainer(m.container, student, s.id);
+      const stCode = extractRecStatus(rawRec);
+      const key = stCode || '__none__';
       if(!groups[key]) groups[key] = [];
       groups[key].push(s.label + (s.dateLabel ? ' (' + s.dateLabel + ')' : ''));
-      if(isPresentStatus(rec.status, eff)) done++;
+      if(isPresentStatus(stCode, mEff)) done++;
     });
     totalDone += done; totalSessions += (m.sessions ? m.sessions.length : 0);
     text += '\n━━━━ ' + m.title + ' ━━━━\n';
-    const orderKeys = ['st_done','st_apology','st_noanswer'];
     const printed = {};
-    orderKeys.forEach(k => {
+    mEff.forEach(stObj => {
+      const k = stObj.id;
       const list = groups[k] || [];
       if(!list.length) return;
-      text += (iconMap[k] || '❓') + ' (' + list.length + '):\n' + list.map(x => '• ' + x).join('\n') + '\n';
+      text += iconOf(k) + ' (' + list.length + '):\n' + list.map(x => '• ' + x).join('\n') + '\n';
       printed[k] = true;
     });
     Object.keys(groups).forEach(k => {
-      if(k === '__none__' || printed[k] || orderKeys.indexOf(k) >= 0) return;
-      text += labelOf(k) + ' (' + groups[k].length + '):\n' + groups[k].map(x => '• ' + x).join('\n') + '\n';
+      if(k === '__none__' || printed[k]) return;
+      text += iconOf(k) + ' (' + groups[k].length + '):\n' + groups[k].map(x => '• ' + x).join('\n') + '\n';
     });
     const un = groups['__none__'] || [];
     if(un.length) text += 'بدون تسجيل (' + un.length + ')\n';
   });
-  const pct = totalSessions ? Math.round(totalDone / totalSessions * 100) : 0;
+  const pct = totalSessions ? (totalDone === totalSessions ? 100 : Math.min(99, Math.round(totalDone / totalSessions * 100))) : 0;
   text += '\n📊 نسبة الحضور الكلية: ' + pct + '% (' + totalDone + ' من ' + totalSessions + ' حصة)';
   return text.trim();
 }
@@ -10003,7 +10304,46 @@ function studentSummary(lesson, student){
   $('#st_close').onclick = closeModal;
 }
 
-function updateStatusCellUI(sel, statuses){
+function updateStudentRowIndicatorUI(studentId, container, isArchive){
+  if(!studentId || !container) return;
+  const stObj = (container.students || []).find(s => s.id === studentId);
+  if(!stObj) return;
+  const row = document.querySelector('tr.student-row[data-drag-id="' + studentId + '"]');
+  if(!row) return;
+  const nameWrap = row.querySelector('.student-name');
+  if(!nameWrap) return;
+  const met = studentAttendanceMetrics(stObj, container.sessions || [], container.records || {}, effectiveStatuses(container), !!isArchive);
+  const oldBadge = nameWrap.querySelector('.badge-indicator');
+  if(!met.ind){
+    if(oldBadge) oldBadge.remove();
+    return;
+  }
+  const titleTxt = met.ind.label + ' (' + met.pct + '%)';
+  if(oldBadge){
+    oldBadge.style.background = met.ind.color;
+    oldBadge.title = titleTxt;
+    oldBadge.textContent = met.ind.label;
+  } else {
+    const sp = document.createElement('span');
+    sp.className = 'badge-indicator';
+    sp.style.background = met.ind.color;
+    sp.title = titleTxt;
+    sp.textContent = met.ind.label;
+    nameWrap.appendChild(document.createTextNode(' '));
+    nameWrap.appendChild(sp);
+  }
+}
+
+function updateStatusCellUI(sel, statuses, optStatusVal){
+  if(typeof sel === 'string'){
+    const domSel = document.querySelector('select[data-act="status"][data-sid="' + sel + '"][data-ssid="' + statuses + '"]');
+    if(!domSel) return;
+    if(optStatusVal !== undefined) domSel.value = optStatusVal;
+    const curL = curLesson();
+    sel = domSel;
+    statuses = curL ? effectiveStatuses(curL) : null;
+  }
+  if(!sel || !sel.classList) return;
   const cur = sel.value;
   const list = statuses || (typeof state !== 'undefined' && state.settings && state.settings.statuses);
   if(!cur){
@@ -10042,18 +10382,20 @@ function updateStatusCellUI(sel, statuses){
   }
 }
 
-function updateSessionCounterUI(ssid){
-  const L = curLesson();
-  if(!L) return;
+function updateSessionCounterUI(ssidOrLesson, optSsid){
+  const L = (typeof ssidOrLesson === 'object' && ssidOrLesson) ? ssidOrLesson : curLesson();
+  const ssid = (typeof ssidOrLesson === 'object' && ssidOrLesson) ? optSsid : ssidOrLesson;
+  if(!L || !ssid) return;
   const eff = effectiveStatuses(L);
   let c = 0;
-  L.students.forEach(st => {
-    const rec = (L.records[st.id] && L.records[st.id][ssid]) || {};
-    if(isPresentStatus(rec.status, eff)) c++;
+  (L.students || []).forEach(st => {
+    const rawRec = L.records[st.id] && L.records[st.id][ssid];
+    if(isPresentStatus(extractRecStatus(rawRec), eff)) c++;
   });
-  const sIdx = L.sessions.findIndex(s => s.id === ssid);
+  const sIdx = (L.sessions || []).findIndex(s => s.id === ssid);
   if(sIdx < 0) return;
-  const col = 1 + state.settings.customFields.length + sIdx;
+  const offset = isBulkSelecting ? 1 : 0;
+  const col = offset + 1 + state.settings.customFields.length + sIdx;
   const cells = $$('#tableFoot .count-row td');
   if(cells[col]) cells[col].innerHTML = '<b>' + c + ' / ' + L.students.length + '</b>';
 }
@@ -11750,13 +12092,14 @@ function phoneRow(labelText, inputId, value){
 function openStudentProfile(student, lesson){
   if(!student || !lesson) return;
   const g = (lesson.groups||[]).find(x => x.id === student.groupId);
-  const ps = pastSessions(lesson.sessions);
   const eff = effectiveStatuses(lesson);
-  const doneCount = ps.filter(s => (lesson.records[student.id]||{})[s.id] && isPresentStatus(lesson.records[student.id][s.id].status, eff)).length;
-  const apolCount = ps.filter(s => (lesson.records[student.id]||{})[s.id] && isApologyStatus(lesson.records[student.id][s.id].status, eff)).length;
-  const noansCount = ps.filter(s => (lesson.records[student.id]||{})[s.id] && isAbsentStatus(lesson.records[student.id][s.id].status, eff)).length;
-  const pct = ps.length ? Math.round((doneCount / ps.length) * 100) : 0;
-  const ind = ps.length > 0 ? attendanceIndicator(pct) : null;
+  const met = studentAttendanceMetrics(student, lesson.sessions, lesson.records || {}, eff, false);
+  const ps = heldSessions(lesson.sessions, lesson.records || {}, false);
+  const doneCount = met.done;
+  const apolCount = met.apol;
+  const noansCount = met.noans;
+  const pct = met.pct;
+  const ind = met.ind;
 
   const avatarHTML = student.photo
     ? '<img src="'+student.photo+'" class="profile-avatar" alt="'+esc(student.name)+'">'
@@ -11906,12 +12249,20 @@ function studentForm(lesson, student, isArchive, archIdx){
   const syncSwitchHTML = isArchive ? (
     '<div class="form-row" style="margin-top:10px;padding:8px 12px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0">'
     + '<label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:bold;color:#166534">'
-    +   '<span>🔄 تحديث هذه البيانات في الشهر الحالي تلقائياً</span>'
+    +   '<span>تحديث هذه البيانات في الشهر الحالي تلقائياً</span>'
     +   '<input type="checkbox" id="f_syncCurrentMonth" checked style="width:20px;height:20px;accent-color:#15803d">'
     + '</label>'
     + '<div style="font-size:11px;color:#15803d;margin-top:4px">مزامنة الاسم والهاتف والعنوان وباقي البيانات الشخصية في الشهر الحالي للدرس وباقي الأرشيف.</div>'
     + '</div>'
-  ) : '';
+  ) : (isEdit ? (
+    '<div class="form-row" style="margin-top:10px;padding:8px 12px;background:#eff6ff;border-radius:8px;border:1px solid #bfdbfe">'
+    + '<label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:bold;color:#1e40af">'
+    +   '<span>مزامنة البيانات الشخصية مع الشهور المؤرشفة</span>'
+    +   '<input type="checkbox" id="f_syncArchiveMonths" checked style="width:20px;height:20px;accent-color:#2563eb">'
+    + '</label>'
+    + '<div style="font-size:11px;color:#1d4ed8;margin-top:4px">تحديث الاسم والهاتف والبيانات في الشهور المؤرشفة المسجل بها هذا الطالب تلقائياً لضمان استمرارية التقارير.</div>'
+    + '</div>'
+  ) : '');
 
   let groupSel = '';
   if(lesson.groups && lesson.groups.length){
@@ -12045,10 +12396,36 @@ function studentForm(lesson, student, isArchive, archIdx){
     const fields = {};
     $$('#modalBody .f-field').forEach(inp => { fields[inp.dataset.fid] = inp.value; });
     if(!nm){ alert('اكتب الاسم.'); return; }
-    const dup = lesson.students.some(x => x.id !== (student ? student.id : null) && normalizeForSearch(x.name) === normalizeForSearch(nm));
-    if(dup){ alert('يوجد طالب بهذا الاسم بالفعل في هذا الدرس. (يمكن تكرار رقم الهاتف فقط).'); return; }
-    const gp = isSub && $('#f_guardian') ? normalizePhone($('#f_guardian').value) : (student ? student.guardianPhone : '');
-    const gExtras = isSub ? $$('#modalBody .guardian-extra-input').map(i => normalizePhone(i.value)).filter(Boolean) : (student ? student.guardianExtraPhones : []);
+    const normNewName = normalizeForSearch(nm);
+    const dup = lesson.students.some(x => x.id !== (student ? student.id : null) && normalizeForSearch(x.name) === normNewName);
+    if(dup){ alert('يوجد طالب بهذا الاسم بالفعل في هذا الدرس. لا يمكن تكرار الاسم حتى لا تختلط البيانات.'); return; }
+
+    // فحص وجود الطالب بالاسم في الشهور المؤرشفة عند إضافة طالب جديد في الشهر الحالي
+    let linkedArchiveStudent = null;
+    let linkedArchiveMonthLabel = '';
+    if(!isEdit && !isArchive){
+      const lessonArchs = findLessonArchives(lesson).slice().sort((a, b) => ((Number(b.year)||0) - (Number(a.year)||0)) || ((Number(b.monthNumber)||0) - (Number(a.monthNumber)||0)));
+      for(const a of lessonArchs){
+        const foundSt = (a.students || []).find(x => normalizeForSearch(x.name || '') === normNewName);
+        if(foundSt){
+          linkedArchiveStudent = foundSt;
+          linkedArchiveMonthLabel = a.monthNumber + '/' + a.year;
+          break;
+        }
+      }
+      if(linkedArchiveStudent){
+        const restoreConfirmed = window.confirm(
+          '⚠️ تنبيه ربط البيانات: يوجد طالب بهذا الاسم («' + linkedArchiveStudent.name + '») مسجل مسبقاً في الشهور المؤرشفة لهذا الدرس (شهر ' + linkedArchiveMonthLabel + ').\n\n'
+          + '• اضغط [موافق / OK] لاستعادة نفس ملف الطالب وربط سجله الجديد بنفس معرّفه وبياناته وحضوره التاريخي دون أي اختلاط.\n'
+          + '• اضغط [إلغاء / Cancel] لعدم الإضافة وتعديل الاسم إن كان طالباً جديداً مختلفاً.'
+        );
+        if(!restoreConfirmed) return;
+      }
+    }
+
+    const prevNameNorm = (isEdit && student && student.name) ? normalizeForSearch(student.name) : '';
+    const gp = isSub && $('#f_guardian') ? normalizePhone($('#f_guardian').value) : (student ? student.guardianPhone : (linkedArchiveStudent ? linkedArchiveStudent.guardianPhone || '' : ''));
+    const gExtras = isSub ? $$('#modalBody .guardian-extra-input').map(i => normalizePhone(i.value)).filter(Boolean) : (student ? student.guardianExtraPhones : (linkedArchiveStudent ? linkedArchiveStudent.guardianExtraPhones || [] : []));
     const extras = $$('#modalBody .extra-phone-input').map(i => normalizePhone(i.value)).filter(Boolean);
 
     if(isEdit){
@@ -12067,26 +12444,49 @@ function studentForm(lesson, student, isArchive, archIdx){
       student.photo = photoBase64;
     } else {
       if(!Array.isArray(lesson.students)) lesson.students = [];
+      const refSt = linkedArchiveStudent;
       lesson.students.push({
-        id: uid('s'),
+        id: (refSt && refSt.id) ? refSt.id : uid('s'),
         name: nm,
-        phone: ph || '',
-        guardianPhone: gp,
-        guardianExtraPhones: gExtras,
-        extraPhones: extras,
+        phone: ph || (refSt && refSt.phone) || '',
+        guardianPhone: gp || (refSt && refSt.guardianPhone) || '',
+        guardianExtraPhones: gExtras.length ? gExtras : (refSt && refSt.guardianExtraPhones ? refSt.guardianExtraPhones.slice() : []),
+        extraPhones: extras.length ? extras : (refSt && refSt.extraPhones ? refSt.extraPhones.slice() : []),
         paid: false,
-        groupId: grp,
-        fields,
-        job,
-        address: addr,
-        age,
-        email: eml,
-        profileNotes: pNotes,
-        photo: photoBase64
+        groupId: grp || (refSt && refSt.groupId) || '',
+        fields: Object.assign({}, (refSt && refSt.fields) || {}, fields),
+        job: job || (refSt && refSt.job) || '',
+        address: addr || (refSt && refSt.address) || '',
+        age: age || (refSt && refSt.age) || '',
+        email: eml || (refSt && refSt.email) || '',
+        profileNotes: pNotes || (refSt && refSt.profileNotes) || '',
+        photo: photoBase64 || (refSt && refSt.photo) || ''
       });
     }
 
-    // مزامنة البيانات الشخصية مع الشهر الحالي وباقي الشهور عند طلب المستخدم (v36/v37)
+    // مزامنة التعديلات في الشهر الحالي مع الشهور المؤرشفة الموجودة لهذا الطالب فقط (لا يضيفه لشهور حُذف منها)
+    if(!isArchive && isEdit && $('#f_syncArchiveMonths') && $('#f_syncArchiveMonths').checked){
+      const lessonArchs = findLessonArchives(lesson);
+      lessonArchs.forEach(arch => {
+        if(!Array.isArray(arch.students)) return;
+        const matchA = arch.students.find(x => x.id === student.id || (prevNameNorm && normalizeForSearch(x.name || '') === prevNameNorm));
+        if(matchA){
+          matchA.name = nm;
+          if(ph) matchA.phone = ph;
+          if(gp) matchA.guardianPhone = gp;
+          if(gExtras.length) matchA.guardianExtraPhones = gExtras;
+          if(extras.length) matchA.extraPhones = extras;
+          if(job) matchA.job = job;
+          if(addr) matchA.address = addr;
+          if(age) matchA.age = age;
+          if(eml) matchA.email = eml;
+          if(pNotes) matchA.profileNotes = pNotes;
+          if(photoBase64) matchA.photo = photoBase64;
+        }
+      });
+    }
+
+    // مزامنة البيانات الشخصية مع الشهر الحالي وباقي الشهور عند التعديل من الأرشيف
     if(isArchive && $('#f_syncCurrentMonth') && $('#f_syncCurrentMonth').checked){
       const lid = lesson.lessonId || lesson.id;
       const curL = state.lessons.find(x => x.id === lid);
@@ -12224,13 +12624,15 @@ function lessonForm(lesson){
 
 function addStatusForm(){
   openModal('إضافة حالة جديدة',
-    '<div class="form-row"><label>اسم الحالة<input id="st_name" type="text" placeholder="مثال: متأخر"></label></div>'
+    '<div class="form-row"><label>اسم الحالة<input id="st_name" type="text" placeholder="مثال: حضور إضافي / متأخر"></label></div>'
+    + '<div class="form-row"><label>نوع الحالة الحسابي<select id="st_type"><option value="present">حاضر (يُحسب حضور)</option><option value="apology">اعتذار (غياب بعذر)</option><option value="absent">غائب (غياب بدون عذر)</option></select></label></div>'
     + '<div class="form-row"><label>اللون<input id="st_color" type="color" value="' + STATUS_COLORS[state.settings.statuses.length % STATUS_COLORS.length] + '"></label></div>'
     + '<div class="modal-actions"><button class="btn" id="st_save">حفظ</button><button class="btn btn-outline" id="st_cancel">إلغاء</button></div>');
   $('#st_save').onclick = () => {
     const nm = $('#st_name').value.trim();
+    const tp = $('#st_type') ? $('#st_type').value : inferStatusType('', nm);
     if(!nm){ alert('اكتب اسم الحالة.'); return; }
-    state.settings.statuses.push({ id: uid('st'), label: nm, color: $('#st_color').value });
+    state.settings.statuses.push({ id: uid('st'), label: nm, color: $('#st_color').value, type: tp });
     saveState(); renderAll(); closeModal();
   };
   $('#st_cancel').onclick = closeModal;
@@ -13663,7 +14065,8 @@ function bindEvents(){
       students = students.filter(st => !st.groupId);
       reportTitle += ' (بدون مجموعة)';
     }
-    showAnalytics(students, pastSessions(L.sessions), L.records, reportTitle, effectiveStatuses(L));
+    const calcSess = heldSessions(L.sessions, L.records || {}, false);
+    showAnalytics(students, calcSess.length ? calcSess : pastSessions(L.sessions), L.records || {}, reportTitle, effectiveStatuses(L));
   };
   if($('#examReportBtn')) $('#examReportBtn').onclick = () => { const L = curLesson(); if(L) openExamReportModal(L); };
   if($('#examMsgReportBtn')) $('#examMsgReportBtn').onclick = () => { const L = curLesson(); if(L) openExamReportMessageModal(L); };
@@ -14438,18 +14841,16 @@ function bindEvents(){
     }
     else if(act === 'analytics'){
       const a = state.archive[parseInt(idx,10)];
-      const L = state.lessons.find(x => x.id === a.lessonId);
-      showAnalytics(archiveStudents(a), pastSessions(a.sessions), a.records, a.lessonName + ' - ' + buildMonthTitle(a.monthNumber), L ? effectiveStatuses(L) : null);
+      const repSess = heldSessions(a.sessions, a.records, true);
+      showAnalytics(archiveStudents(a), repSess.length ? repSess : a.sessions, a.records, a.lessonName + ' - ' + buildMonthTitle(a.monthNumber), effectiveStatuses(a));
     }
     else if(act === 'csv'){
       const a = state.archive[parseInt(idx,10)];
-      const L = state.lessons.find(x => x.id === a.lessonId);
-      exportCSV(archiveStudents(a), a.sessions, a.records, a.lessonName, L ? effectiveStatuses(L) : null);
+      exportCSV(archiveStudents(a), a.sessions, a.records, a.lessonName + ' - ' + buildMonthTitle(a.monthNumber), effectiveStatuses(a));
     }
     else if(act === 'pdf'){
       const a = state.archive[parseInt(idx,10)];
-      const L = state.lessons.find(x => x.id === a.lessonId);
-      printReport(archiveStudents(a), a.sessions, a.records, a.lessonName + ' - ' + buildMonthTitle(a.monthNumber), L ? effectiveStatuses(L) : null);
+      printReport(archiveStudents(a), a.sessions, a.records, a.lessonName + ' - ' + buildMonthTitle(a.monthNumber), effectiveStatuses(a));
     }
     else if(act === 'archive-report-msg'){
       const a = state.archive[parseInt(idx,10)];
@@ -14644,31 +15045,35 @@ function bindEvents(){
       if(st.dataset.arch !== undefined){
         const a = state.archive[parseInt(st.dataset.arch,10)];
         if(!a) return;
+        if(!a.records) a.records = {};
         if(!a.records[sid]) a.records[sid] = {};
-        if(!a.records[sid][ssid]) a.records[sid][ssid] = {};
+        if(typeof a.records[sid][ssid] !== 'object' || !a.records[sid][ssid]) a.records[sid][ssid] = {};
         a.records[sid][ssid].status = st.value;
         saveState();
         updateStatusCellUI(st, effectiveStatuses(a));
         let c = 0;
         const sts = archiveStudents(a);
         const effA = effectiveStatuses(a);
-        sts.forEach(s2 => { const rec = (a.records[s2.id] && a.records[s2.id][ssid]) || {}; if(isPresentStatus(rec.status, effA)) c++; });
+        sts.forEach(s2 => { if(isPresentStatus(extractRecStatus(a.records[s2.id] && a.records[s2.id][ssid]), effA)) c++; });
         const sIdx = a.sessions.findIndex(s => s.id === ssid);
         const detailEl = $('#archiveDetail');
         if(detailEl && sIdx >= 0){
           const cells = detailEl.querySelectorAll('tfoot .count-row td');
-          const col = 1 + state.settings.customFields.length + sIdx;
+          const col = (isBulkSelecting ? 1 : 0) + 1 + state.settings.customFields.length + sIdx;
           if(cells[col]) cells[col].innerHTML = '<b>' + c + ' / ' + sts.length + '</b>';
         }
+        updateStudentRowIndicatorUI(sid, a, true);
       } else {
         const L = curLesson();
         if(!L) return;
+        if(!L.records) L.records = {};
         if(!L.records[sid]) L.records[sid] = {};
-        if(!L.records[sid][ssid]) L.records[sid][ssid] = {};
+        if(typeof L.records[sid][ssid] !== 'object' || !L.records[sid][ssid]) L.records[sid][ssid] = {};
         L.records[sid][ssid].status = st.value;
         saveState();
         updateStatusCellUI(st, effectiveStatuses(L));
         updateSessionCounterUI(ssid);
+        updateStudentRowIndicatorUI(sid, L, false);
         warnIfFutureSession(L, ssid);
       }
     }
