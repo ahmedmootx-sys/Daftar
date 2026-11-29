@@ -15,7 +15,7 @@
 | **النوع** | تطبيق ويب PWA، يعمل أوفلاين، موبايل-أول |
 | **اللغة/الاتجاه** | عربي بالكامل، RTL |
 | **التخزين** | localStorage + حفظ تلقائي في ملف (File System Access API) + IndexedDB للحفظ التلقائي |
-| **الإصدار الحالي** | `v53` (ثابت `APP_VERSION` في أول app.js) |
+| **الإصدار الحالي** | `v54` (ثابت `APP_VERSION` في أول app.js) |
 | **المالك / الدعم (ثابت في الكود)** | Ahmed Saber Sayed Hamed — `ADMIN_NAME` / `ADMIN_PHONE = '+20 12 83279337'` |
 | **واتساب الافتراضي في الإعدادات** | `+201038805435` |
 | **التيم اللوني** | أساسي `#2E3A87` (theme-color في manifest)، أزرار أخضر للحضور `#15803d` |
@@ -224,6 +224,9 @@ state = {
 
 ## 10) سجل الإصدارات الكامل (من CHANGELOG)
 
+- **v54:**
+  1. **عرض التاريخ اليومي الكامل لبداية الطالب (`D/M/YYYY`) واسم اليوم في الملف والملخص:** تحديث `resolveStudentStartInfo` (عبر `_buildChronoMonthIndex` و`_resolveStartFromIndex`) وإضافة `formatCompactStartDate` و`formatFullStartDateWithDay` و`formatStartBadgeLabel` لعرض `بداية: D/M/YYYY` (مثل `2/5/2026`) تلقائياً من أول حضور فعلي أو تاريخ الالتحاق اليدوي في التقرير الشامل وتصديرات PDF / Excel / HTML وجدول الدرس والأرشيف، مع عرض اسم اليوم (`السبت 2/5/2026`) في `openStudentProfile` و`buildStudentSummaryText`.
+  2. **القاعدة الذكية للخانات الفارغة والأداء المجمّع (`buildLessonStartInfoMap`):** استبعاد الخانات الفارغة فقط قبل أول حضور فعلي في أول شهر عند غياب التحديد اليدوي مع الإبقاء التام على احتساب الغياب الصريح وأي خانة فارغة بعد أول حضور غياباً طبيعياً، وحساب تواريخ البداية لجميع الطلاب في تمريرة مجمّعة واحدة داخل `renderLessonDetail` و`archiveTableHTML` و`computeStats` و`exportCSV`.
 - **v53:**
   1. **تحديد بداية الطالب في الدرس (`startMonth`, `startYear`, `startDate`):** إضافة حقول البداية عبر `normalizeStudent` و`studentForm` والتعيين الجماعي (`bulkSetStartModal` من `#bulkSetStartBtn` و`#archBulkSetStartBtn`)، مع استنتاج البداية تلقائياً للطلاب القدامى غير المحددة بدايتهم عبر `resolveStudentStartInfo`، واستبعاد الشهور السابقة لبداية الطالب والحصص السابقة ليوم الالتحاق من احتساب النسب والمؤشرات وملخصات الواتساب والحجب الذكي، مع إظهار شارة `بداية: M/YYYY` (`badge-start`) وإبقاء خانات الشهور السابقة فارغة تماماً.
   2. **الترتيب العادل ثنائي المستويات في التقرير الشامل:** تطبيق حد التأهيل (`minQualifySessions` على إجمالي حصص الفترة `reportTotalSessions`) لتمييز الطلاب الجدد بشارة `طالب جديد` (`badge-newcomer`) وترتيبهم في الفئة الثانية بعد الطلاب المستمرين المؤهلين (`isNewcomer = false`) لمنع تصدّر طالب حضر حصة واحدة `100%` المركز الأول.

@@ -383,8 +383,12 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v53';
+const APP_VERSION = 'v54';
 const CHANGELOG = {
+  v54: [
+    'عرض تاريخ اليوم الكامل لبداية الطالب أو أول حضور له («بداية: يوم/شهر/سنة» مثل 2/5/2026) بدلاً من الشهر فقط في التقرير الشامل وتصديرات PDF / Excel / HTML وجدول الدرس والأرشيف، مع اسم اليوم الكامل («السبت 2/5/2026») في الملف الشخصي وملخص الواتساب',
+    'استنتاج ذكي لليوم الفعلي من السجل عند غياب التحديد اليدوي: البحث عن أول حصة سُجّل فيها حضور فعلي للطالب مع استبعاد الخانات الفارغة السابقة لها في أول شهر، مع استمرار احتساب أي غياب/خانة فارغة بعد البداية غياباً طبيعياً، وبأداء فائق السرعة عبر خريطة مجمّعة' 
+  ],
   v53: [
     'ميزة تحديد بداية الطالب في الدرس (شهر/سنة وتاريخ يوم اختياري): عدم احتساب أي شهور أو حصص سابقة لبداية الطالب ضمن نسبته في التقرير الشامل وتقارير الشهور مع إظهار شارة «بداية» بوضوح في ملف الطالب والتقارير والـ Excel والـ PDF وتعيين البداية جماعياً من شريط التحديد المتعدد',
     'ترتيب عادل ثنائي المستويات في التقرير الشامل: يتصدر الطلاب المستمرون المؤهلون أولاً حسب النسبة وعدد الحصص، ويظهر الطلاب الجدد الذين حضروا حصصاً قليلة في مرتبة تالية بشارة «طالب جديد» لمنع تصدّر طالب حضر حصة واحدة فقط بنسبة 100%',
@@ -882,8 +886,43 @@ function hasExplicitStudentStart(st){
   return !!((st.startMonth && st.startYear) || (st.startDate && normalizeComparableDate(st.startDate)));
 }
 
+function formatCompactStartDate(isoDate){
+  const norm = normalizeComparableDate(isoDate || '');
+  if(!norm || norm.length < 10) return '';
+  const y = Number(norm.slice(0, 4));
+  const m = Number(norm.slice(5, 7));
+  const d = Number(norm.slice(8, 10));
+  if(!y || !m || !d) return '';
+  return d + '/' + m + '/' + y;
+}
+
+function formatFullStartDateWithDay(isoDate){
+  const norm = normalizeComparableDate(isoDate || '');
+  if(!norm || norm.length < 10) return '';
+  const y = Number(norm.slice(0, 4));
+  const m = Number(norm.slice(5, 7));
+  const d = Number(norm.slice(8, 10));
+  if(!y || !m || !d) return '';
+  const dt = new Date(y, m - 1, d);
+  const dayName = (typeof DAY_NAMES !== 'undefined' && DAY_NAMES[dt.getDay()]) ? DAY_NAMES[dt.getDay()] : '';
+  return (dayName ? (dayName + ' ') : '') + d + '/' + m + '/' + y;
+}
+
+function formatStartBadgeLabel(startInfo){
+  if(!startInfo) return '';
+  const dd = startInfo.displayDate || startInfo.startDate || '';
+  if(dd){
+    const cmp = formatCompactStartDate(dd);
+    if(cmp) return cmp;
+  }
+  if(startInfo.startMonth && startInfo.startYear){
+    return startInfo.startMonth + '/' + startInfo.startYear;
+  }
+  return '';
+}
+
 function parseExplicitStudentStart(st){
-  if(!st) return { startMonth: null, startYear: null, startDate: '', isExplicit: false };
+  if(!st) return { startMonth: null, startYear: null, startDate: '', displayDate: '', isExplicit: false };
   const d = normalizeComparableDate(st.startDate || '') || '';
   let m = (st.startMonth !== undefined && st.startMonth !== null && st.startMonth !== '') ? Number(st.startMonth) : null;
   let y = (st.startYear !== undefined && st.startYear !== null && st.startYear !== '') ? Number(st.startYear) : null;
@@ -894,7 +933,7 @@ function parseExplicitStudentStart(st){
   const validM = (m && m >= 1 && m <= 12) ? m : null;
   const validY = (y && y >= 2000) ? y : null;
   const isExplicit = !!(validM && validY) || !!d;
-  return { startMonth: validM, startYear: validY, startDate: d, isExplicit: isExplicit };
+  return { startMonth: validM, startYear: validY, startDate: d, displayDate: d, isExplicit: isExplicit };
 }
 
 function isMonthPreStartForStudent(mYear, mMonth, startInfo){
@@ -927,65 +966,204 @@ function isSessionEligibleForStudent(session, startInfoOrStudent, ctxMonth, ctxY
   return true;
 }
 
+function _buildChronoMonthIndex(srcMonths, curL){
+  return (srcMonths || []).map(m => {
+    const isArch = (m.isArchive !== undefined) ? !!m.isArchive : (curL ? m !== curL : !!(m.lessonId));
+    const mStudents = m.students || [];
+    const normMap = new Map();
+    const byId = new Map();
+    mStudents.forEach(s => {
+      if(!s) return;
+      if(s.id) byId.set(s.id, s);
+      const nn = normalizeForSearch(s.name || '');
+      if(nn && !normMap.has(nn)) normMap.set(nn, s);
+    });
+    const mEff = m.eff || effectiveStatuses(m);
+    const baseSess = (m.sessions || []).slice().sort((a, b) => {
+      const da = normalizeComparableDate(a && a.date) || '9999-99-99';
+      const db = normalizeComparableDate(b && b.date) || '9999-99-99';
+      return da.localeCompare(db);
+    });
+    return {
+      raw: m,
+      monthNumber: Number(m.monthNumber) || null,
+      year: Number(m.year) || null,
+      isArch,
+      mStudents,
+      normMap,
+      byId,
+      mEff,
+      sessions: baseSess,
+      records: m.records || {},
+      examScores: m.examScores || {}
+    };
+  });
+}
+
+function _resolveStartFromIndex(stOrId, indexedMonths, explicitOverride){
+  let stObj = (stOrId && typeof stOrId === 'object') ? stOrId : null;
+  const sid = stObj ? stObj.id : stOrId;
+  const normName = stObj ? normalizeForSearch(stObj.name || '') : '';
+  let expParsed = explicitOverride || (stObj && hasExplicitStudentStart(stObj) ? parseExplicitStudentStart(stObj) : null);
+
+  const candidateIds = new Set();
+  if(sid) candidateIds.add(sid);
+  if(stObj && Array.isArray(stObj.ids)) stObj.ids.forEach(x => candidateIds.add(x));
+  if(normName){
+    indexedMonths.forEach(im => {
+      const f = im.normMap.get(normName);
+      if(f){
+        if(f.id) candidateIds.add(f.id);
+        if(!expParsed && hasExplicitStudentStart(f)) expParsed = parseExplicitStudentStart(f);
+      }
+    });
+  }
+  if(!expParsed){
+    for(const im of indexedMonths){
+      for(const cid of candidateIds){
+        const f = im.byId.get(cid);
+        if(f && hasExplicitStudentStart(f)){ expParsed = parseExplicitStudentStart(f); break; }
+      }
+      if(expParsed) break;
+    }
+  }
+
+  // مسح زمني لتحديد أول شهر وأول يوم حضور/تسجيل فعلي
+  const expYM = (expParsed && expParsed.startYear && expParsed.startMonth) ? (expParsed.startYear * 100 + expParsed.startMonth) : 0;
+  let firstM = null;
+  let firstPresentDate = '';
+  let firstStatusDate = '';
+  let firstPresentYM = 0;
+  let hasExplicitBeforePresentInFirstM = false;
+
+  for(const im of indexedMonths){
+    const imYM = (im.year && im.monthNumber) ? (im.year * 100 + im.monthNumber) : 0;
+    if(expYM && imYM && imYM < expYM) continue;
+    let foundSt = null;
+    for(const cid of candidateIds){
+      const f = im.byId.get(cid);
+      if(f){ foundSt = f; break; }
+    }
+    if(!foundSt && normName) foundSt = im.normMap.get(normName) || null;
+
+    let hasRec = false;
+    for(const s of im.sessions){
+      const sDate = normalizeComparableDate(s && s.date);
+      if(expParsed && expParsed.startDate && sDate && sDate < expParsed.startDate) continue;
+      let stCode = '';
+      for(const cid of candidateIds){
+        if(im.records[cid] && im.records[cid][s.id] !== undefined){
+          const code = extractRecStatus(im.records[cid][s.id]);
+          if(code){ stCode = code; break; }
+        }
+      }
+      if(stCode){
+        hasRec = true;
+        if(!firstStatusDate && sDate) firstStatusDate = sDate;
+        if(!firstPresentDate && isPresentStatus(stCode, im.mEff)){
+          if(sDate){
+            firstPresentDate = sDate;
+            firstPresentYM = imYM;
+          } else if(!firstM){
+            firstPresentYM = imYM;
+          }
+        }
+      }
+    }
+    let hasExam = false;
+    for(const cid of candidateIds){
+      const scMap = im.examScores[cid];
+      if(scMap && Object.values(scMap).some(v => v !== undefined && v !== '')){ hasExam = true; break; }
+    }
+    if(!firstM && (foundSt || hasRec || hasExam)){
+      firstM = im;
+    }
+    if(firstM && im === firstM && firstStatusDate && firstPresentDate && firstStatusDate < firstPresentDate){
+      hasExplicitBeforePresentInFirstM = true;
+    }
+  }
+
+  if(expParsed){
+    const disp = expParsed.startDate || firstPresentDate || firstStatusDate || '';
+    return {
+      startMonth: expParsed.startMonth,
+      startYear: expParsed.startYear,
+      startDate: expParsed.startDate,
+      displayDate: disp,
+      isExplicit: true
+    };
+  }
+
+  if(!firstM){
+    return { startMonth: null, startYear: null, startDate: '', displayDate: '', isExplicit: false };
+  }
+
+  const firstMYM = (firstM.year && firstM.monthNumber) ? (firstM.year * 100 + firstM.monthNumber) : 0;
+  const displayDate = firstPresentDate || firstStatusDate || '';
+  const firstPresentInFirstM = !!(firstPresentDate && firstPresentYM && firstMYM && firstPresentYM === firstMYM);
+  const cutoffDate = (firstPresentDate && firstPresentInFirstM && !hasExplicitBeforePresentInFirstM) ? firstPresentDate : '';
+  return {
+    startMonth: firstM.monthNumber,
+    startYear: firstM.year,
+    startDate: cutoffDate,
+    displayDate: displayDate,
+    isExplicit: false
+  };
+}
+
+function _collectChronoMonths(refObj, curL){
+  const list = [];
+  if(refObj){
+    findLessonArchives(refObj).slice()
+      .sort((a,b) => ((Number(a.year)||0) - (Number(b.year)||0)) || ((Number(a.monthNumber)||0) - (Number(b.monthNumber)||0)))
+      .forEach(a => list.push(a));
+    if(curL && !list.includes(curL)) list.push(curL);
+    else if(!curL && !list.includes(refObj)) list.push(refObj);
+  }
+  return list;
+}
+
+function buildLessonStartInfoMap(lessonOrContainer, studentsSubset, precomputedMonths){
+  const out = new Map();
+  if(!lessonOrContainer && !Array.isArray(precomputedMonths)) return out;
+  const lid = lessonOrContainer && (lessonOrContainer.lessonId || lessonOrContainer.id);
+  const curL = lid ? state.lessons.find(x => x.id === lid) : (lessonOrContainer && !lessonOrContainer.lessonId ? lessonOrContainer : null);
+  const srcMonths = Array.isArray(precomputedMonths) ? precomputedMonths : _collectChronoMonths(curL || lessonOrContainer, curL);
+  const indexed = _buildChronoMonthIndex(srcMonths, curL);
+  const list = Array.isArray(studentsSubset) ? studentsSubset : ((lessonOrContainer && lessonOrContainer.students) || []);
+  list.forEach(st => {
+    if(!st || !st.id) return;
+    let explicitOv = null;
+    if(curL && Array.isArray(curL.students)){
+      const norm = normalizeForSearch(st.name || '');
+      const matchCur = curL.students.find(x => x.id === st.id || (norm && normalizeForSearch(x.name || '') === norm));
+      if(matchCur && hasExplicitStudentStart(matchCur)) explicitOv = parseExplicitStudentStart(matchCur);
+    }
+    out.set(st.id, _resolveStartFromIndex(st, indexed, explicitOv));
+  });
+  return out;
+}
+
 function resolveStudentStartInfo(stOrId, lessonOrContainer, precomputedMonths){
   let stObj = (stOrId && typeof stOrId === 'object') ? stOrId : null;
   const sid = stObj ? stObj.id : stOrId;
   const normName = stObj ? normalizeForSearch(stObj.name || '') : '';
   const lid = lessonOrContainer && (lessonOrContainer.lessonId || lessonOrContainer.id);
   const curL = lid ? state.lessons.find(x => x.id === lid) : (lessonOrContainer && !lessonOrContainer.lessonId ? lessonOrContainer : null);
+  let explicitOv = null;
   if(curL && Array.isArray(curL.students)){
     const matchCur = curL.students.find(x => (sid && x.id === sid) || (normName && normalizeForSearch(x.name) === normName));
-    if(matchCur && hasExplicitStudentStart(matchCur)) return parseExplicitStudentStart(matchCur);
-    if(!stObj && matchCur) stObj = matchCur;
-  }
-  if(stObj && hasExplicitStudentStart(stObj)){
-    return parseExplicitStudentStart(stObj);
-  }
-  const srcMonths = Array.isArray(precomputedMonths) ? precomputedMonths : (() => {
-    const list = [];
-    const refObj = curL || lessonOrContainer;
-    if(refObj){
-      findLessonArchives(refObj).slice()
-        .sort((a,b) => ((Number(a.year)||0) - (Number(b.year)||0)) || ((Number(a.monthNumber)||0) - (Number(b.monthNumber)||0)))
-        .forEach(a => list.push(a));
-      if(curL) list.push(curL);
-    }
-    return list;
-  })();
-  const candidateIds = new Set();
-  if(sid) candidateIds.add(sid);
-  if(stObj && Array.isArray(stObj.ids)) stObj.ids.forEach(x => candidateIds.add(x));
-  for(const m of srcMonths){
-    const mStudents = m.students || [];
-    const foundSt = mStudents.find(x => candidateIds.has(x.id) || (normName && normalizeForSearch(x.name || '') === normName));
-    if(foundSt && hasExplicitStudentStart(foundSt)) return parseExplicitStudentStart(foundSt);
-    let hasRec = false;
-    const mSess = m.sessions || [];
-    for(const s of mSess){
-      if(m.records){
-        for(const cid of candidateIds){
-          if(m.records[cid] && extractRecStatus(m.records[cid][s.id])){ hasRec = true; break; }
-        }
-      }
-      if(hasRec) break;
-    }
-    let hasExam = false;
-    if(m.examScores){
-      for(const cid of candidateIds){
-        const scMap = m.examScores[cid];
-        if(scMap && Object.values(scMap).some(v => v !== undefined && v !== '')){ hasExam = true; break; }
-      }
-    }
-    if(foundSt || hasRec || hasExam){
-      return {
-        startMonth: Number(m.monthNumber) || null,
-        startYear: Number(m.year) || null,
-        startDate: '',
-        isExplicit: false
-      };
+    if(matchCur){
+      if(!stObj) stObj = matchCur;
+      if(hasExplicitStudentStart(matchCur)) explicitOv = parseExplicitStudentStart(matchCur);
     }
   }
-  return { startMonth: null, startYear: null, startDate: '', isExplicit: false };
+  if(!explicitOv && stObj && hasExplicitStudentStart(stObj)){
+    explicitOv = parseExplicitStudentStart(stObj);
+  }
+  const srcMonths = Array.isArray(precomputedMonths) ? precomputedMonths : _collectChronoMonths(curL || lessonOrContainer, curL);
+  const indexed = _buildChronoMonthIndex(srcMonths, curL);
+  return _resolveStartFromIndex(stObj || sid, indexed, explicitOv);
 }
 
 function syncStudentStartAcrossLesson(st, startMonth, startYear, startDate, sourceContainer){
@@ -4857,14 +5035,17 @@ function renderLessonDetail(){
   h += '<th>' + esc(sd.notesLabel) + '</th></tr>';
   head.innerHTML = h;
 
+  const lessonStartMap = buildLessonStartInfoMap(L, pagedStudents);
   let b = '';
   pagedStudents.forEach(st => {
     const realIdx = L.students.findIndex(x => x.id === st.id);
     const g = (L.groups||[]).find(x => x.id === st.groupId);
-    const met = studentAttendanceMetrics(st, L.sessions, L.records || {}, eff, false, L.year, L.monthNumber);
+    const stStart = lessonStartMap.get(st.id) || parseExplicitStudentStart(st);
+    const met = studentAttendanceMetrics(st, L.sessions, L.records || {}, eff, false, L.year, L.monthNumber, stStart);
     const stPct = met.pct;
     const ind = met.ind;
-    const stStart = parseExplicitStudentStart(st);
+    const stStartLbl = formatStartBadgeLabel(stStart);
+    const stStartFull = stStart.displayDate ? formatFullStartDateWithDay(stStart.displayDate) : stStartLbl;
 
     let payPillHTML = '';
     if(L.subscription){
@@ -4893,7 +5074,7 @@ function renderLessonDetail(){
        +     (st.photo ? '<img src="'+st.photo+'" class="st-avatar-mini" alt="">' : '<span class="st-avatar-initial">'+esc((st.name||'').trim().charAt(0) || '👤')+'</span>')
        +     ' <span class="st-name-click" data-act="view-student" data-id="'+st.id+'" title="اضغط لفتح الملف الشخصي للطالب">' + esc(st.name) + '</span>'
        +     (g ? ' <span class="badge-group">'+esc(g.name)+'</span>' : '')
-       +     (stStart.isExplicit && stStart.startMonth && stStart.startYear ? ' <span class="badge-start" title="بداية الطالب في الدرس">بداية: ' + stStart.startMonth + '/' + stStart.startYear + '</span>' : '')
+       +     (stStartLbl ? ' <span class="badge-start" title="بداية الطالب: ' + esc(stStartFull) + '">بداية: ' + esc(stStartLbl) + '</span>' : '')
        +     (ind ? ' <span class="badge-indicator" style="background:'+ind.color+'" title="'+esc(ind.label)+' ('+stPct+'%)">'+esc(ind.label)+'</span>' : '')
        +   '</div>'
        +   '<div class="student-phone">' + esc(st.phone) + '</div>'
@@ -5950,11 +6131,15 @@ function archiveTableHTML(a, idx, statuses, displayStudents){
   if(a.subscription) h += '<th>دفع الاشتراك</th>';
   h += '</tr></thead><tbody>';
 
+  const archStartMap = buildLessonStartInfoMap(a, pagedArchStudents);
   pagedArchStudents.forEach((st, i) => {
-    const met = studentAttendanceMetrics(st, a.sessions, a.records || {}, eff, true, a.year, a.monthNumber);
+    const stStart = archStartMap.get(st.id) || parseExplicitStudentStart(st);
+    const met = studentAttendanceMetrics(st, a.sessions, a.records || {}, eff, true, a.year, a.monthNumber, stStart);
     const stPct = met.pct;
     const ind = met.ind;
     const grp = ((L && L.groups) || a.groups || []).find(g => g.id === st.groupId);
+    const archStartLbl = formatStartBadgeLabel(stStart);
+    const archStartFull = stStart.displayDate ? formatFullStartDateWithDay(stStart.displayDate) : archStartLbl;
 
     const _nameNorm = normalizeForSearch(st.name || '');
     const _phone = ((st.phone || '') + ' ' + (st.guardianPhone || '') + ' ' + (st.extraPhones||[]).join(' ')).toLowerCase();
@@ -5968,6 +6153,7 @@ function archiveTableHTML(a, idx, statuses, displayStudents){
        +     (st.photo ? '<img src="' + st.photo + '" class="st-avatar-mini" alt="">' : '<span class="st-avatar-initial">' + esc((st.name||'').trim().charAt(0) || '👤') + '</span>')
        +     ' <span class="st-name-click" data-act="view-arch-student" data-id="' + st.id + '" data-arch="' + idx + '" style="cursor:pointer;font-weight:700;color:var(--primary);text-decoration:underline" title="اضغط لعرض وتعديل بطاقة الطالب">' + esc(st.name) + '</span>'
        +     (grp ? ' <span class="badge-group">' + esc(grp.name) + '</span>' : '')
+       +     (archStartLbl ? ' <span class="badge-start" title="بداية الطالب: ' + esc(archStartFull) + '">بداية: ' + esc(archStartLbl) + '</span>' : '')
        +     (ind ? ' <span class="badge-indicator" style="background:' + ind.color + '" title="' + esc(ind.label) + ' (' + stPct + '%)">' + esc(ind.label) + '</span>' : '')
        +   '</div>'
        +   '<div class="student-phone">' + esc(st.phone) + '</div>'
@@ -6707,7 +6893,7 @@ function heldSessions(sessions, records, isArchive = false){
   return [];
 }
 
-function studentAttendanceMetrics(student, sessions, records, statuses, isArchive = false, ctxYear = null, ctxMonth = null){
+function studentAttendanceMetrics(student, sessions, records, statuses, isArchive = false, ctxYear = null, ctxMonth = null, resolvedStartInfo = null){
   const stList = statuses || state.settings.statuses;
   const recsMap = (records && student && records[student.id]) || {};
   const today = todayStr();
@@ -6715,8 +6901,7 @@ function studentAttendanceMetrics(student, sessions, records, statuses, isArchiv
   if(held.length === 0){
     return { done: 0, apol: 0, noans: 0, total: 0, pct: 0, ind: null };
   }
-  const hasStart = hasExplicitStudentStart(student);
-  const startInfo = hasStart ? parseExplicitStudentStart(student) : null;
+  const startInfo = resolvedStartInfo || (hasExplicitStudentStart(student) ? parseExplicitStudentStart(student) : null);
   let done = 0, apol = 0, noans = 0, effectiveTotal = 0;
   held.forEach(s => {
     if(startInfo && !isSessionEligibleForStudent(s, startInfo, ctxMonth, ctxYear)){
@@ -6748,11 +6933,12 @@ function computeStats(students, sessions, records, statuses, lessonCtx = null){
   const effSessions = sessions || [];
   const ctxYear = lessonCtx && lessonCtx.year ? Number(lessonCtx.year) : null;
   const ctxMonth = lessonCtx && lessonCtx.monthNumber ? Number(lessonCtx.monthNumber) : null;
+  const startMap = lessonCtx ? buildLessonStartInfoMap(lessonCtx, students) : null;
   return (students || []).map(st => {
     const recs = (records && records[st.id]) || {};
     const counts = {};
     stList.forEach(s => counts[s.id] = 0);
-    const startInfo = hasExplicitStudentStart(st) ? parseExplicitStudentStart(st) : null;
+    const startInfo = (startMap && st && st.id ? startMap.get(st.id) : null) || (hasExplicitStudentStart(st) ? parseExplicitStudentStart(st) : null);
     const stSessions = startInfo ? effSessions.filter(s => isSessionEligibleForStudent(s, startInfo, ctxMonth, ctxYear)) : effSessions;
     let marked = 0;
     let done = 0;
@@ -7119,6 +7305,19 @@ function comprehensiveData(lesson, fromDate, toDate){
     ? 1
     : (reportTotalSessions < 6 ? Math.max(2, Math.ceil(reportTotalSessions * 0.5)) : Math.max(4, Math.ceil(reportTotalSessions * 0.5)));
 
+  // الفهرس الزمني الكامل للدروس (غير متأثر بفلتر التاريخ) لاستنتاج أول يوم دخول حقيقي للطالب بدقة
+  const fullChronoMonths = lessonArchives
+    .slice()
+    .sort((a,b) => ((Number(a.year)||0) - (Number(b.year)||0)) || ((Number(a.monthNumber)||0) - (Number(b.monthNumber)||0)))
+    .map(a => Object.assign({}, a, { isArchive: true, sessions: heldSessions(a.sessions || [], a.records || {}, true), eff: effectiveStatuses(a) }));
+  if(lesson){
+    const curFullHeld = heldSessions(lesson.sessions || [], lesson.records || {}, false);
+    if(curFullHeld.length > 0 || (lesson.students && lesson.students.length > 0)){
+      fullChronoMonths.push(Object.assign({}, lesson, { isArchive: false, sessions: curFullHeld.length ? curFullHeld : (lesson.sessions || []), eff: effectiveStatuses(lesson) }));
+    }
+  }
+  const fullStartIndex = _buildChronoMonthIndex(fullChronoMonths, lesson);
+
   const rows = unifiedList.map(u => {
     const st = {
       id: u.id,
@@ -7132,8 +7331,9 @@ function comprehensiveData(lesson, fromDate, toDate){
       startYear: u.startYear,
       startDate: u.startDate
     };
-    const startInfo = resolveStudentStartInfo(u, lesson, months);
-    const startLabel = (startInfo && startInfo.startMonth && startInfo.startYear) ? (startInfo.startMonth + '/' + startInfo.startYear) : '';
+    const expOv = hasExplicitStudentStart(u) ? parseExplicitStudentStart(u) : null;
+    const startInfo = _resolveStartFromIndex(u, fullStartIndex, expOv);
+    const startLabel = formatStartBadgeLabel(startInfo);
     let totalExamPctSum = 0;
     let totalExamCount = 0;
 
@@ -8156,6 +8356,7 @@ function exportCSV(students, sessions, records, title, statuses, groupByGroups, 
   const calcSessionsForPct = heldSessions(sessions, records, isArchCtx);
   const ctxYear = curL && curL.year ? Number(curL.year) : null;
   const ctxMonth = curL && curL.monthNumber ? Number(curL.monthNumber) : null;
+  const expStartMap = curL ? buildLessonStartInfoMap(curL, students) : null;
   groupsToIterate.forEach(sec => {
     if(sec.list.length === 0) return;
     const rows = computeStats(sec.list, sessions, records, stList, curL);
@@ -8183,7 +8384,7 @@ function exportCSV(students, sessions, records, title, statuses, groupByGroups, 
       tableHtml += '<td>' + esc(note) + '</td>';
       stList.forEach(s => tableHtml += '<td><b>' + (r.counts[s.id] || 0) + '</b></td>');
 
-      const stStart = hasExplicitStudentStart(r.st) ? parseExplicitStudentStart(r.st) : null;
+      const stStart = (expStartMap && expStartMap.get(r.st.id)) || (hasExplicitStudentStart(r.st) ? parseExplicitStudentStart(r.st) : null);
       const baseCalc = calcSessionsForPct.length ? calcSessionsForPct : sessions;
       const stCalc = stStart ? baseCalc.filter(s => isSessionEligibleForStudent(s, stStart, ctxMonth, ctxYear)) : baseCalc;
       const heldCount = stCalc.length;
@@ -10643,8 +10844,11 @@ function buildStudentSummaryText(lesson, student, includeAll){
   }).filter(Boolean);
   let text = '📋 ملخص حضور الطالب: ' + student.name + '\n';
   text += '📌 ' + lessonName + '\n';
-  if(stStartInfo && stStartInfo.startMonth && stStartInfo.startYear){
-    text += '📅 بداية الالتحاق: شهر ' + stStartInfo.startMonth + '/' + stStartInfo.startYear + (stStartInfo.startDate ? ' (' + stStartInfo.startDate + ')' : '') + '\n';
+  const _sumStartTxt = (stStartInfo && (stStartInfo.displayDate || stStartInfo.startDate))
+    ? formatFullStartDateWithDay(stStartInfo.displayDate || stStartInfo.startDate)
+    : ((stStartInfo && stStartInfo.startMonth && stStartInfo.startYear) ? ('شهر ' + stStartInfo.startMonth + '/' + stStartInfo.startYear) : '');
+  if(_sumStartTxt){
+    text += '📅 بداية الالتحاق: ' + _sumStartTxt + '\n';
   }
   let totalDone = 0, totalSessions = 0;
   months.forEach(m => {
@@ -10739,7 +10943,8 @@ function updateStudentRowIndicatorUI(studentId, container, isArchive){
   if(!row) return;
   const nameWrap = row.querySelector('.student-name');
   if(!nameWrap) return;
-  const met = studentAttendanceMetrics(stObj, container.sessions || [], container.records || {}, effectiveStatuses(container), !!isArchive, container.year, container.monthNumber);
+  const stStart = resolveStudentStartInfo(stObj, container);
+  const met = studentAttendanceMetrics(stObj, container.sessions || [], container.records || {}, effectiveStatuses(container), !!isArchive, container.year, container.monthNumber, stStart);
   const oldBadge = nameWrap.querySelector('.badge-indicator');
   if(!met.ind){
     if(oldBadge) oldBadge.remove();
@@ -12520,8 +12725,8 @@ function openStudentProfile(student, lesson){
   if(!student || !lesson) return;
   const g = (lesson.groups||[]).find(x => x.id === student.groupId);
   const eff = effectiveStatuses(lesson);
-  const met = studentAttendanceMetrics(student, lesson.sessions, lesson.records || {}, eff, false, lesson.year, lesson.monthNumber);
   const stStartInfo = resolveStudentStartInfo(student, lesson);
+  const met = studentAttendanceMetrics(student, lesson.sessions, lesson.records || {}, eff, false, lesson.year, lesson.monthNumber, stStartInfo);
   const ps = heldSessions(lesson.sessions, lesson.records || {}, false);
   const doneCount = met.done;
   const apolCount = met.apol;
@@ -12611,7 +12816,7 @@ function openStudentProfile(student, lesson){
     + '<div class="profile-name">' + esc(student.name) + '</div>'
     + '<div class="profile-badges">'
     +   (g ? '<span class="badge-group">' + esc(g.name) + '</span>' : '')
-    +   (stStartInfo && stStartInfo.startMonth && stStartInfo.startYear ? '<span class="badge-start">بداية: ' + stStartInfo.startMonth + '/' + stStartInfo.startYear + (stStartInfo.startDate ? ' (' + esc(stStartInfo.startDate) + ')' : '') + '</span>' : '')
+    +   ((stStartInfo && (stStartInfo.displayDate || stStartInfo.startDate || (stStartInfo.startMonth && stStartInfo.startYear))) ? '<span class="badge-start">بداية: ' + esc((stStartInfo.displayDate || stStartInfo.startDate) ? formatFullStartDateWithDay(stStartInfo.displayDate || stStartInfo.startDate) : (stStartInfo.startMonth + '/' + stStartInfo.startYear)) + '</span>' : '')
     +   (lesson.subscription ? '<span class="paid-toggle" style="margin:0">' + (student.paid ? appIcon('check', 11) + ' مسدد الاشتراك' : appIcon('x', 11) + ' لم يسدد') + '</span>' : '')
     +   (ind ? '<span class="badge-indicator" style="background:'+ind.color+'">' + esc(ind.label) + ' (' + pct + '%)</span>' : '')
     + '</div>'
