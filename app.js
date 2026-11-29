@@ -383,8 +383,14 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v52';
+const APP_VERSION = 'v53';
 const CHANGELOG = {
+  v53: [
+    'ميزة تحديد بداية الطالب في الدرس (شهر/سنة وتاريخ يوم اختياري): عدم احتساب أي شهور أو حصص سابقة لبداية الطالب ضمن نسبته في التقرير الشامل وتقارير الشهور مع إظهار شارة «بداية» بوضوح في ملف الطالب والتقارير والـ Excel والـ PDF وتعيين البداية جماعياً من شريط التحديد المتعدد',
+    'ترتيب عادل ثنائي المستويات في التقرير الشامل: يتصدر الطلاب المستمرون المؤهلون أولاً حسب النسبة وعدد الحصص، ويظهر الطلاب الجدد الذين حضروا حصصاً قليلة في مرتبة تالية بشارة «طالب جديد» لمنع تصدّر طالب حضر حصة واحدة فقط بنسبة 100%',
+    'إصلاح جذري لفتح وأداء تبويب «درجات الاختبارات» في الشهور المؤرشفة: معالجة أخطاء الترقيم الصفحي والمتغيرات غير المعرفة وإضافة شريط أدوات وتذييل متوسطات كامل مع تبديل وتنقل فوري بدون إعادة بناء الصفحة بالكامل',
+    'فحص وإصلاح شامل للأزرار والروابط: دعم سياق الأرشيف في أزرار واتساب وملاحظات ومجموعات واستعادة الاختبارات، وإضافة زر حالات الشهر للأرشيف، وإصلاح القفز التلقائي عبر الصفحات من البحث العام'
+  ],
   v52: [
     'إصلاح جذري لدقة احتساب حضور الأرشيف والتقارير: توحيد ربط سجلات الطالب عبر الشهور بالمعرّف والاسم المنقح والهاتف، ودعم صيغ السجلات والتواريخ القديمة، واحتساب حالات الحضور الخاصة بكل شهر مؤرشف بدقة 100%',
     'حماية وتشديد ربط هوية الطالب ومنع التكرار: استعادة وربط الطالب القديم من الأرشيف بنفس معرّفه وبياناته عند إعادة إضافته بدلاً من تكراره، ومزامنة تعديلات بياناته الشخصية تلقائياً مع الحفاظ على استقلالية الحذف من الشهور المؤرشفة',
@@ -864,8 +870,223 @@ function normalizeStudent(st){
     email: typeof st.email === 'string' ? st.email : '',
     photo: typeof st.photo === 'string' ? st.photo : '',
     profileNotes: typeof st.profileNotes === 'string' ? st.profileNotes : '',
-    payments: Array.isArray(st.payments) ? st.payments.map(normalizePayment) : []
+    payments: Array.isArray(st.payments) ? st.payments.map(normalizePayment) : [],
+    startMonth: (st.startMonth !== undefined && st.startMonth !== null && st.startMonth !== '' && Number(st.startMonth) >= 1 && Number(st.startMonth) <= 12) ? Number(st.startMonth) : null,
+    startYear: (st.startYear !== undefined && st.startYear !== null && st.startYear !== '' && Number(st.startYear) >= 2000) ? Number(st.startYear) : null,
+    startDate: normalizeComparableDate(st.startDate || '') || ''
   };
+}
+
+function hasExplicitStudentStart(st){
+  if(!st) return false;
+  return !!((st.startMonth && st.startYear) || (st.startDate && normalizeComparableDate(st.startDate)));
+}
+
+function parseExplicitStudentStart(st){
+  if(!st) return { startMonth: null, startYear: null, startDate: '', isExplicit: false };
+  const d = normalizeComparableDate(st.startDate || '') || '';
+  let m = (st.startMonth !== undefined && st.startMonth !== null && st.startMonth !== '') ? Number(st.startMonth) : null;
+  let y = (st.startYear !== undefined && st.startYear !== null && st.startYear !== '') ? Number(st.startYear) : null;
+  if(d && d.length >= 10){
+    if(!y) y = Number(d.slice(0, 4)) || null;
+    if(!m) m = Number(d.slice(5, 7)) || null;
+  }
+  const validM = (m && m >= 1 && m <= 12) ? m : null;
+  const validY = (y && y >= 2000) ? y : null;
+  const isExplicit = !!(validM && validY) || !!d;
+  return { startMonth: validM, startYear: validY, startDate: d, isExplicit: isExplicit };
+}
+
+function isMonthPreStartForStudent(mYear, mMonth, startInfo){
+  if(!startInfo || !startInfo.startYear || !startInfo.startMonth) return false;
+  const y = Number(mYear) || 0;
+  const m = Number(mMonth) || 0;
+  if(!y || !m) return false;
+  return (y * 100 + m) < (Number(startInfo.startYear) * 100 + Number(startInfo.startMonth));
+}
+
+function isSessionEligibleForStudent(session, startInfoOrStudent, ctxMonth, ctxYear){
+  if(!startInfoOrStudent) return true;
+  const startInfo = (startInfoOrStudent.isExplicit !== undefined)
+    ? startInfoOrStudent
+    : parseExplicitStudentStart(startInfoOrStudent);
+  if(!startInfo || (!startInfo.startYear && !startInfo.startDate)) return true;
+  const sDate = normalizeComparableDate(session && session.date);
+  let sYear = Number(ctxYear) || 0;
+  let sMonth = Number(ctxMonth) || 0;
+  if(sDate && sDate.length >= 7){
+    sYear = Number(sDate.slice(0, 4)) || sYear;
+    sMonth = Number(sDate.slice(5, 7)) || sMonth;
+  }
+  if(startInfo.startYear && startInfo.startMonth && sYear && sMonth){
+    if((sYear * 100 + sMonth) < (Number(startInfo.startYear) * 100 + Number(startInfo.startMonth))) return false;
+  }
+  if(startInfo.startDate && sDate){
+    if(sDate < startInfo.startDate) return false;
+  }
+  return true;
+}
+
+function resolveStudentStartInfo(stOrId, lessonOrContainer, precomputedMonths){
+  let stObj = (stOrId && typeof stOrId === 'object') ? stOrId : null;
+  const sid = stObj ? stObj.id : stOrId;
+  const normName = stObj ? normalizeForSearch(stObj.name || '') : '';
+  const lid = lessonOrContainer && (lessonOrContainer.lessonId || lessonOrContainer.id);
+  const curL = lid ? state.lessons.find(x => x.id === lid) : (lessonOrContainer && !lessonOrContainer.lessonId ? lessonOrContainer : null);
+  if(curL && Array.isArray(curL.students)){
+    const matchCur = curL.students.find(x => (sid && x.id === sid) || (normName && normalizeForSearch(x.name) === normName));
+    if(matchCur && hasExplicitStudentStart(matchCur)) return parseExplicitStudentStart(matchCur);
+    if(!stObj && matchCur) stObj = matchCur;
+  }
+  if(stObj && hasExplicitStudentStart(stObj)){
+    return parseExplicitStudentStart(stObj);
+  }
+  const srcMonths = Array.isArray(precomputedMonths) ? precomputedMonths : (() => {
+    const list = [];
+    const refObj = curL || lessonOrContainer;
+    if(refObj){
+      findLessonArchives(refObj).slice()
+        .sort((a,b) => ((Number(a.year)||0) - (Number(b.year)||0)) || ((Number(a.monthNumber)||0) - (Number(b.monthNumber)||0)))
+        .forEach(a => list.push(a));
+      if(curL) list.push(curL);
+    }
+    return list;
+  })();
+  const candidateIds = new Set();
+  if(sid) candidateIds.add(sid);
+  if(stObj && Array.isArray(stObj.ids)) stObj.ids.forEach(x => candidateIds.add(x));
+  for(const m of srcMonths){
+    const mStudents = m.students || [];
+    const foundSt = mStudents.find(x => candidateIds.has(x.id) || (normName && normalizeForSearch(x.name || '') === normName));
+    if(foundSt && hasExplicitStudentStart(foundSt)) return parseExplicitStudentStart(foundSt);
+    let hasRec = false;
+    const mSess = m.sessions || [];
+    for(const s of mSess){
+      if(m.records){
+        for(const cid of candidateIds){
+          if(m.records[cid] && extractRecStatus(m.records[cid][s.id])){ hasRec = true; break; }
+        }
+      }
+      if(hasRec) break;
+    }
+    let hasExam = false;
+    if(m.examScores){
+      for(const cid of candidateIds){
+        const scMap = m.examScores[cid];
+        if(scMap && Object.values(scMap).some(v => v !== undefined && v !== '')){ hasExam = true; break; }
+      }
+    }
+    if(foundSt || hasRec || hasExam){
+      return {
+        startMonth: Number(m.monthNumber) || null,
+        startYear: Number(m.year) || null,
+        startDate: '',
+        isExplicit: false
+      };
+    }
+  }
+  return { startMonth: null, startYear: null, startDate: '', isExplicit: false };
+}
+
+function syncStudentStartAcrossLesson(st, startMonth, startYear, startDate, sourceContainer){
+  if(!st) return;
+  const norm = normalizeForSearch(st.name || '');
+  const lid = sourceContainer && (sourceContainer.lessonId || sourceContainer.id);
+  if(!lid) return;
+  const curL = state.lessons.find(x => x.id === lid);
+  const targets = [];
+  if(curL) targets.push(curL);
+  findLessonArchives(sourceContainer).forEach(a => targets.push(a));
+  targets.forEach(c => {
+    (c.students || []).forEach(x => {
+      if(x.id === st.id || (norm && normalizeForSearch(x.name || '') === norm)){
+        x.startMonth = startMonth;
+        x.startYear = startYear;
+        x.startDate = startDate;
+      }
+    });
+  });
+}
+
+function bulkSetStartModal(container, isArchive = false, archIdx = null){
+  if(!container) return;
+  const srcStudents = Array.isArray(container.students) ? container.students : archiveStudents(container);
+  const selected = srcStudents.filter(st => selectedStudentIds.has(st.id));
+  if(selected.length === 0){
+    showToastMessage('⚠️ يرجى تحديد طالب واحد على الأقل أولاً.');
+    return;
+  }
+  const defM = Number(container.monthNumber) || (new Date().getMonth() + 1);
+  const defY = Number(container.year) || new Date().getFullYear();
+  const monthOpts = Array.from({length: 12}, (_, i) => i + 1).map(m => '<option value="' + m + '"' + (m === defM ? ' selected' : '') + '>شهر ' + m + '</option>').join('');
+  openModal('📅 تعيين بداية الطلاب في الدرس (' + selected.length + ' طالب)',
+    '<div style="text-align:right;direction:rtl">'
+    + '<p style="font-size:12.5px;color:var(--text);line-height:1.6;margin-top:0">لن تُحتسب أي شهور أو حصص سابقة لهذا التاريخ ضد الطلاب المحددين في التقرير الشامل وحساب النسبة:</p>'
+    + '<div class="grid2">'
+    +   '<label>شهر البداية<select id="bs_month">' + monthOpts + '</select></label>'
+    +   '<label>سنة البداية<input id="bs_year" type="number" min="2000" max="2050" value="' + defY + '"></label>'
+    + '</div>'
+    + '<div class="form-row"><label>تاريخ يوم الالتحاق (اختياري - لاستبعاد حصص أول الشهر قبل هذا اليوم فقط)<input id="bs_date" type="date" value=""></label></div>'
+    + '<div class="form-row" style="margin-top:8px;padding:8px 10px;background:#eff6ff;border-radius:8px;border:1px solid #bfdbfe">'
+    +   '<label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:12px;font-weight:700;color:#1e40af">'
+    +     '<span>مزامنة بداية الحضور عبر الشهر الحالي وكافة الشهور المؤرشفة</span>'
+    +     '<input type="checkbox" id="bs_sync" checked style="width:18px;height:18px;accent-color:#2563eb">'
+    +   '</label>'
+    + '</div>'
+    + '<div class="modal-actions" style="margin-top:16px">'
+    +   '<button class="btn btn-primary" id="bs_save">حفظ وتطبيق</button>'
+    +   '<button class="btn btn-outline" id="bs_clear">مسح (عودة للتلقائي)</button>'
+    +   '<button class="btn btn-outline" id="bs_cancel">إلغاء</button>'
+    + '</div>'
+    + '</div>');
+  if($('#bs_date')){
+    $('#bs_date').onchange = () => {
+      const v = normalizeComparableDate($('#bs_date').value);
+      if(v && v.length >= 10){
+        if($('#bs_year')) $('#bs_year').value = Number(v.slice(0, 4));
+        if($('#bs_month')) $('#bs_month').value = String(Number(v.slice(5, 7)));
+      }
+    };
+  }
+  $('#bs_cancel').onclick = closeModal;
+  $('#bs_clear').onclick = () => {
+    const sync = $('#bs_sync') ? $('#bs_sync').checked : true;
+    selected.forEach(st => {
+      st.startMonth = null; st.startYear = null; st.startDate = '';
+      if(sync) syncStudentStartAcrossLesson(st, null, null, '', container);
+    });
+    saveState(); closeModal();
+    if(isArchive && archIdx !== null) renderArchiveDetail(archIdx); else renderLessonDetail();
+    showToastMessage('✅ تم مسح البداية المخصصة للطلاب المحددين.');
+  };
+  $('#bs_save').onclick = () => {
+    const sm = parseInt($('#bs_month').value, 10) || null;
+    const sy = parseInt($('#bs_year').value, 10) || null;
+    const sd = normalizeComparableDate($('#bs_date').value || '') || '';
+    if(!sm || !sy){ alert('يرجى تحديد شهر وسنة البداية بشكل صحيح.'); return; }
+    const sync = $('#bs_sync') ? $('#bs_sync').checked : true;
+    selected.forEach(st => {
+      st.startMonth = sm; st.startYear = sy; st.startDate = sd;
+      if(sync) syncStudentStartAcrossLesson(st, sm, sy, sd, container);
+    });
+    saveState(); closeModal();
+    if(isArchive && archIdx !== null) renderArchiveDetail(archIdx); else renderLessonDetail();
+    showToastMessage('✅ تم تعيين بداية الحضور (' + sm + '/' + sy + ') لـ ' + selected.length + ' طالب.');
+  };
+}
+
+function refreshActiveExamsView(lesson){
+  if(currentArchiveIdx !== null && state.archive && state.archive[currentArchiveIdx] && (lesson === state.archive[currentArchiveIdx] || (lesson && lesson.lessonId && state.archive[currentArchiveIdx] === lesson))){
+    const a = state.archive[currentArchiveIdx];
+    const wrap = $('#archExamsWrap');
+    if(wrap && currentArchiveSubtab === 'exams'){
+      wrap.innerHTML = renderArchExamsTable(a, currentArchiveIdx, getArchiveDisplayStudents(a));
+      return;
+    }
+    renderArchiveDetail(currentArchiveIdx);
+  } else if(lesson){
+    renderExamsTable(lesson);
+  }
 }
 function normalizeGroup(g){
   return {
@@ -1796,21 +2017,36 @@ function getStudentRecordInContainer(container, studentOrId, sessId){
 function getStudentOverallAttendance(studentId, lessonId){
   const lid = lessonId;
   const curL = state.lessons.find(x => x.id === lid);
-  const stObj = curL && (curL.students || []).find(s => s.id === studentId);
+  const archMatch = (state.archive || []).find(a => a.lessonId === lid || a.id === lid);
+  const refObj = curL || archMatch;
+  let stObj = curL && (curL.students || []).find(s => s.id === studentId);
+  const targetArchs = (refObj ? findLessonArchives(refObj) : (state.archive || []).filter(a => a.lessonId === lid || a.id === lid))
+    .slice().sort((a,b) => ((Number(a.year)||0) - (Number(b.year)||0)) || ((Number(a.monthNumber)||0) - (Number(b.monthNumber)||0)));
+  if(!stObj){
+    for(const a of targetArchs){
+      const f = (a.students || []).find(s => s.id === studentId);
+      if(f){ stObj = f; break; }
+    }
+  }
+  const chronoMonths = targetArchs.slice();
+  if(curL) chronoMonths.push(curL);
+  const startInfo = resolveStudentStartInfo(stObj || studentId, refObj, chronoMonths);
   let totalAttended = 0, totalSessions = 0;
-  const targetArchs = curL ? findLessonArchives(curL) : (state.archive || []).filter(a => a.lessonId === lid || a.id === lid);
   targetArchs.forEach(a => {
+    if(isMonthPreStartForStudent(a.year, a.monthNumber, startInfo)) return;
     const effA = effectiveStatuses(a);
-    const ps = heldSessions(a.sessions || [], a.records || {}, true);
+    const ps = heldSessions(a.sessions || [], a.records || {}, true)
+      .filter(s => isSessionEligibleForStudent(s, startInfo, a.monthNumber, a.year));
     totalSessions += ps.length;
     ps.forEach(s => {
       const rec = getStudentRecordInContainer(a, stObj || studentId, s.id);
       if(isPresentStatus(extractRecStatus(rec), effA)) totalAttended++;
     });
   });
-  if(curL){
+  if(curL && !isMonthPreStartForStudent(curL.year, curL.monthNumber, startInfo)){
     const effL = effectiveStatuses(curL);
-    const ps = heldSessions(curL.sessions || [], curL.records || {}, false);
+    const ps = heldSessions(curL.sessions || [], curL.records || {}, false)
+      .filter(s => isSessionEligibleForStudent(s, startInfo, curL.monthNumber, curL.year));
     totalSessions += ps.length;
     ps.forEach(s => {
       const rec = getStudentRecordInContainer(curL, stObj || studentId, s.id);
@@ -1818,7 +2054,7 @@ function getStudentOverallAttendance(studentId, lessonId){
     });
   }
   const pct = totalSessions > 0 ? (totalAttended === totalSessions ? 100 : Math.min(99, Math.round((totalAttended / totalSessions) * 100))) : 0;
-  return { totalAttended, totalSessions, pct, archiveMonthCount: targetArchs.length };
+  return { totalAttended, totalSessions, pct, archiveMonthCount: targetArchs.length, startInfo };
 }
 
 function openHiddenStudentsModal(lesson, isArchive = false, archIdx = null){
@@ -2768,11 +3004,12 @@ function renderExamsTable(lesson, filteredStudents){
   const totalExamsStudentsCount = students.length;
   let pagedExamsStudents = students;
   let totalExamsPages = 1;
+  let startIdx = 0;
   if(tablePageSize > 0 && totalExamsStudentsCount > tablePageSize){
     totalExamsPages = Math.ceil(totalExamsStudentsCount / tablePageSize);
     if(examsCurrentPage > totalExamsPages) examsCurrentPage = totalExamsPages;
     if(examsCurrentPage < 1) examsCurrentPage = 1;
-    const startIdx = (examsCurrentPage - 1) * tablePageSize;
+    startIdx = (examsCurrentPage - 1) * tablePageSize;
     pagedExamsStudents = students.slice(startIdx, startIdx + tablePageSize);
   } else {
     examsCurrentPage = 1;
@@ -3026,7 +3263,7 @@ function openExamNoteModal(student, exam, lesson){
           }
           saveState();
           closeModal();
-          renderExamsTable(lesson);
+          refreshActiveExamsView(lesson);
           showToastMessage('🚫 تم إخفاء الطالب من جدول الاختبارات.');
         }
       });
@@ -3071,7 +3308,7 @@ function openHiddenExamStudentsModal(lesson){
     $('#restore_all_exam_students').onclick = () => {
       lesson.hiddenExamStudents = [];
       saveState();
-      renderExamsTable(lesson);
+      refreshActiveExamsView(lesson);
       closeModal();
       showToastMessage('✅ تم استعادة جميع الطلاب إلى جدول الاختبارات.');
     };
@@ -3082,7 +3319,7 @@ function openHiddenExamStudentsModal(lesson){
       const sid = e.currentTarget.dataset.id;
       lesson.hiddenExamStudents = (lesson.hiddenExamStudents || []).filter(x => x !== sid);
       saveState();
-      renderExamsTable(lesson);
+      refreshActiveExamsView(lesson);
       openHiddenExamStudentsModal(lesson);
       showToastMessage('✅ تمت استعادة الطالب إلى جدول الاختبارات.');
     };
@@ -3156,6 +3393,9 @@ function openExamGroupsModal(lesson){
     saveState();
     renderList();
     renderExamGroupFilter(lesson);
+    if(currentArchiveIdx !== null && state.archive[currentArchiveIdx] === lesson && currentArchiveSubtab === 'exams'){
+      refreshActiveExamsView(lesson);
+    }
     showToastMessage('✅ تم إضافة مجموعة الاختبار بنجاح.');
   };
 
@@ -3178,7 +3418,7 @@ function openExamGroupsModal(lesson){
         saveState();
         renderList();
         renderExamGroupFilter(lesson);
-        renderExamsTable(lesson);
+        refreshActiveExamsView(lesson);
       }
     } else if(act === 'del-eg'){
       confirmDangerModal({
@@ -3194,7 +3434,7 @@ function openExamGroupsModal(lesson){
           saveState();
           renderList();
           renderExamGroupFilter(lesson);
-          renderExamsTable(lesson);
+          refreshActiveExamsView(lesson);
           showToastMessage('🗑️ تم حذف مجموعة الاختبار.');
         }
       });
@@ -3275,7 +3515,7 @@ function openAssignExamGroupStudentsModal(lesson, groupId){
       }
     });
     saveState();
-    renderExamsTable(lesson);
+    refreshActiveExamsView(lesson);
     closeModal();
     showToastMessage('💾 تم حفظ توزيع الطلاب في مجموعة «' + esc(grp.name) + '» بنجاح.');
   };
@@ -4621,9 +4861,10 @@ function renderLessonDetail(){
   pagedStudents.forEach(st => {
     const realIdx = L.students.findIndex(x => x.id === st.id);
     const g = (L.groups||[]).find(x => x.id === st.groupId);
-    const met = studentAttendanceMetrics(st, L.sessions, L.records || {}, eff, false);
+    const met = studentAttendanceMetrics(st, L.sessions, L.records || {}, eff, false, L.year, L.monthNumber);
     const stPct = met.pct;
     const ind = met.ind;
+    const stStart = parseExplicitStudentStart(st);
 
     let payPillHTML = '';
     if(L.subscription){
@@ -4652,6 +4893,7 @@ function renderLessonDetail(){
        +     (st.photo ? '<img src="'+st.photo+'" class="st-avatar-mini" alt="">' : '<span class="st-avatar-initial">'+esc((st.name||'').trim().charAt(0) || '👤')+'</span>')
        +     ' <span class="st-name-click" data-act="view-student" data-id="'+st.id+'" title="اضغط لفتح الملف الشخصي للطالب">' + esc(st.name) + '</span>'
        +     (g ? ' <span class="badge-group">'+esc(g.name)+'</span>' : '')
+       +     (stStart.isExplicit && stStart.startMonth && stStart.startYear ? ' <span class="badge-start" title="بداية الطالب في الدرس">بداية: ' + stStart.startMonth + '/' + stStart.startYear + '</span>' : '')
        +     (ind ? ' <span class="badge-indicator" style="background:'+ind.color+'" title="'+esc(ind.label)+' ('+stPct+'%)">'+esc(ind.label)+'</span>' : '')
        +   '</div>'
        +   '<div class="student-phone">' + esc(st.phone) + '</div>'
@@ -5254,28 +5496,9 @@ function sortArchiveMonthByAttendance(idx){
   showToastMessage('📈 تم ترتيب الطلاب حسب الحضور (الأعلى أولاً).');
 }
 
-function renderArchiveDetail(idx){
-  currentArchiveIdx = idx;
-  const a = state.archive[idx];
-  if(!a) return;
+function getArchiveDisplayStudents(a){
+  if(!a) return [];
   if(!Array.isArray(a.students)) a.students = JSON.parse(JSON.stringify(archiveStudents(a)));
-  if(!Array.isArray(a.sessions)) a.sessions = [];
-  if(!a.records) a.records = {};
-  if(!Array.isArray(a.exams)) a.exams = [];
-  if(!a.examScores) a.examScores = {};
-  if(!a.examExclusions) a.examExclusions = {};
-  if(!a.examNotes) a.examNotes = {};
-  if(!Array.isArray(a.hiddenExamStudents)) a.hiddenExamStudents = [];
-
-  const L = state.lessons.find(x => x.id === a.lessonId);
-  const eff = effectiveStatuses(a);
-  const groups = (L && L.groups) || a.groups || [];
-
-  const list = $('#archiveList');
-  const container = $('#archiveDetail');
-  if(list) list.style.display = 'none';
-  if(container) container.style.display = 'block';
-
   if(!Array.isArray(a.hiddenStudents)) a.hiddenStudents = [];
   const hiddenArchList = a.hiddenStudents || [];
   let displayStudents = a.students.slice().filter(st => !hiddenArchList.includes(st.id));
@@ -5284,15 +5507,12 @@ function renderArchiveDetail(idx){
   } else if(archiveGroupFilterQuery === '__none__'){
     displayStudents = displayStudents.filter(st => !st.groupId);
   }
-
-  // فلترة حسب حالة الحضور في الأرشيف
   const effA = effectiveStatuses(a);
   const psA = heldSessions(a.sessions || [], a.records || {}, true);
   const sessionsWithRecordsA = (a.sessions || []).filter(s => {
     return Object.values(a.records || {}).some(r => r && extractRecStatus(r[s.id]));
   });
   const targetSessionA = sessionsWithRecordsA.length > 0 ? sessionsWithRecordsA[sessionsWithRecordsA.length - 1] : (a.sessions && a.sessions[0]);
-
   if(archiveAttFilterQuery === 'attended'){
     displayStudents = displayStudents.filter(st => {
       if(targetSessionA){
@@ -5323,6 +5543,39 @@ function renderArchiveDetail(idx){
       return isPresentStatus(extractRecStatus(rawRec), effA);
     });
   }
+  return displayStudents;
+}
+
+function renderArchiveDetail(idx){
+  currentArchiveIdx = idx;
+  const a = state.archive[idx];
+  if(!a) return;
+  if(!Array.isArray(a.students)) a.students = JSON.parse(JSON.stringify(archiveStudents(a)));
+  if(!Array.isArray(a.sessions)) a.sessions = [];
+  if(!a.records) a.records = {};
+  if(!Array.isArray(a.exams)) a.exams = [];
+  if(!a.examScores) a.examScores = {};
+  if(!a.examExclusions) a.examExclusions = {};
+  if(!a.examNotes) a.examNotes = {};
+  if(!Array.isArray(a.hiddenExamStudents)) a.hiddenExamStudents = [];
+
+  const L = state.lessons.find(x => x.id === a.lessonId);
+  const eff = effectiveStatuses(a);
+  const groups = (L && L.groups) || a.groups || [];
+
+  const list = $('#archiveList');
+  const container = $('#archiveDetail');
+  if(list) list.style.display = 'none';
+  if(container) container.style.display = 'block';
+
+  if(!Array.isArray(a.hiddenStudents)) a.hiddenStudents = [];
+  const hiddenArchList = a.hiddenStudents || [];
+  const effA = eff;
+  const sessionsWithRecordsA = (a.sessions || []).filter(s => {
+    return Object.values(a.records || {}).some(r => r && extractRecStatus(r[s.id]));
+  });
+  const targetSessionA = sessionsWithRecordsA.length > 0 ? sessionsWithRecordsA[sessionsWithRecordsA.length - 1] : (a.sessions && a.sessions[0]);
+  const displayStudents = getArchiveDisplayStudents(a);
 
   let html = '<div class="detail-top">'
     + '<button id="backToArchiveListBtn" class="btn btn-outline btn-sm">' + appIcon('arrow-right', 14) + ' رجوع لقائمة الأرشيف</button>'
@@ -5363,6 +5616,7 @@ function renderArchiveDetail(idx){
     +     '<button id="archAddSessionBtn" class="dropdown-item">' + appIcon('plus', 14) + ' حصة جديدة</button>'
     +     '<button id="archAddExamBtn" class="dropdown-item">' + appIcon('plus', 14) + ' اختبار جديد</button>'
     +     '<button id="archExamGroupsBtn" class="dropdown-item">' + appIcon('users', 14) + ' مجموعات الاختبار</button>'
+    +     '<button id="archStatusesBtn" class="dropdown-item">' + appIcon('sliders', 14) + ' حالات هذا الشهر</button>'
     +     '<button id="archSortAttendanceBtn" class="dropdown-item">' + appIcon('chart', 14) + ' ترتيب حسب الحضور</button>'
     +     '<button id="archShowAttendedOnlyBtn" class="dropdown-item">' + appIcon('eye', 14) + ' عرض الحاضرين فقط</button>'
     +     '<button id="archHiddenStudentsMenuBtn" class="dropdown-item">' + appIcon('user-x', 14) + ' إدارة الطلاب المحجوبين' + (hiddenArchList.length > 0 ? ' (' + hiddenArchList.length + ')' : '') + '</button>'
@@ -5406,18 +5660,16 @@ function renderArchiveDetail(idx){
   html += '<div id="archBulkActionBar" class="bulk-action-bar" style="display:' + (isBulkSelecting ? 'flex' : 'none') + ';margin-bottom:12px">'
     + '<div class="bulk-info"><span id="archBulkSelectedCount">' + selectedStudentIds.size + '</span> طالب محدد</div>'
     + '<div class="bulk-btns">'
+    +   '<button id="archBulkSetStartBtn" class="btn btn-outline btn-sm">' + appIcon('calendar', 12) + ' تعيين بداية الطلاب</button>'
     +   '<button id="archBulkMoveBtn" class="btn btn-primary btn-sm">' + appIcon('refresh', 12) + ' نقل إلى درس/شهر...</button>'
     +   '<button id="archBulkCopyBtn" class="btn btn-outline btn-sm">' + appIcon('copy', 12) + ' نسخ إلى درس/شهر...</button>'
     +   '<button id="archBulkCancelBtn" class="btn btn-outline btn-sm">إلغاء التحديد</button>'
     + '</div>'
     + '</div>';
 
-  // الحاوية: إما جدول الحضور أو الاختبارات
-  if(currentArchiveSubtab === 'exams'){
-    html += '<div id="archExamsWrap">' + renderArchExamsTable(a, idx, displayStudents) + '</div>';
-  } else {
-    html += '<div id="archAttendanceWrap">' + archiveTableHTML(a, idx, eff, displayStudents) + '</div>';
-  }
+  // الحاوية: إما جدول الحضور أو الاختبارات مع إمكانية التبديل الفوري
+  html += '<div id="archAttendanceWrap" style="display:' + (currentArchiveSubtab === 'attendance' ? '' : 'none') + '">' + (currentArchiveSubtab === 'attendance' ? archiveTableHTML(a, idx, eff, displayStudents) : '') + '</div>';
+  html += '<div id="archExamsWrap" style="display:' + (currentArchiveSubtab === 'exams' ? '' : 'none') + '">' + (currentArchiveSubtab === 'exams' ? renderArchExamsTable(a, idx, displayStudents) : '') + '</div>';
 
   container.innerHTML = html;
 
@@ -5429,17 +5681,37 @@ function renderArchiveDetail(idx){
     archiveFilterQuery = '';
     archiveGroupFilterQuery = '';
     renderArchive();
-    $('#archiveList').style.display = 'block';
+    $('#archiveList').style.display = '';
     $('#archiveDetail').style.display = 'none';
   };
 
   $('#subtabArchAttendance').onclick = () => {
+    if(currentArchiveSubtab === 'attendance') return;
     currentArchiveSubtab = 'attendance';
-    renderArchiveDetail(idx);
+    $('#subtabArchAttendance').classList.add('active');
+    $('#subtabArchExams').classList.remove('active');
+    const exWrap = $('#archExamsWrap');
+    const attWrap = $('#archAttendanceWrap');
+    if(exWrap) exWrap.style.display = 'none';
+    if(attWrap){
+      attWrap.style.display = '';
+      attWrap.innerHTML = archiveTableHTML(a, idx, eff, getArchiveDisplayStudents(a));
+      if(archiveFilterQuery) fastFilterArchiveSearch();
+    } else renderArchiveDetail(idx);
   };
   $('#subtabArchExams').onclick = () => {
+    if(currentArchiveSubtab === 'exams') return;
     currentArchiveSubtab = 'exams';
-    renderArchiveDetail(idx);
+    $('#subtabArchExams').classList.add('active');
+    $('#subtabArchAttendance').classList.remove('active');
+    const attWrap = $('#archAttendanceWrap');
+    const exWrap = $('#archExamsWrap');
+    if(attWrap) attWrap.style.display = 'none';
+    if(exWrap){
+      exWrap.style.display = '';
+      exWrap.innerHTML = renderArchExamsTable(a, idx, getArchiveDisplayStudents(a));
+      if(archiveFilterQuery) fastFilterArchiveSearch();
+    } else renderArchiveDetail(idx);
   };
 
   $('#archAddStudentBtn').onclick = () => {
@@ -5460,6 +5732,9 @@ function renderArchiveDetail(idx){
     };
   }
 
+  if($('#archBulkSetStartBtn')){
+    $('#archBulkSetStartBtn').onclick = () => bulkSetStartModal(a, true, idx);
+  }
   if($('#archBulkMoveBtn')){
     $('#archBulkMoveBtn').onclick = () => bulkMoveStudentsModal(a, false, true, idx);
   }
@@ -5574,7 +5849,7 @@ function renderArchiveDetail(idx){
         saveState();
         currentArchiveIdx = null;
         renderArchive();
-        $('#archiveList').style.display = 'grid';
+        $('#archiveList').style.display = '';
         $('#archiveDetail').style.display = 'none';
         showToastMessage('🗑️ تم حذف الشهر من الأرشيف بنجاح.');
       }
@@ -5676,7 +5951,7 @@ function archiveTableHTML(a, idx, statuses, displayStudents){
   h += '</tr></thead><tbody>';
 
   pagedArchStudents.forEach((st, i) => {
-    const met = studentAttendanceMetrics(st, a.sessions, a.records || {}, eff, true);
+    const met = studentAttendanceMetrics(st, a.sessions, a.records || {}, eff, true, a.year, a.monthNumber);
     const stPct = met.pct;
     const ind = met.ind;
     const grp = ((L && L.groups) || a.groups || []).find(g => g.id === st.groupId);
@@ -5744,17 +6019,58 @@ function archiveTableHTML(a, idx, statuses, displayStudents){
 function renderArchExamsTable(a, idx, displayStudents){
   const exams = a.exams || [];
   const hiddenList = a.hiddenExamStudents || [];
+  const examGroups = a.examGroups || [];
   let students = (displayStudents || archiveStudents(a)).filter(st => !hiddenList.includes(st.id));
+  if(examGroupFilterQuery && examGroupFilterQuery !== '__none__'){
+    students = students.filter(st => st.examGroupId === examGroupFilterQuery);
+  } else if(examGroupFilterQuery === '__none__'){
+    students = students.filter(st => !st.examGroupId);
+  }
+
+  let groupOpts = '<option value="">كل مجموعات الاختبار (' + examGroups.length + ')</option>';
+  examGroups.forEach(g => {
+    groupOpts += '<option value="' + esc(g.id) + '"' + (examGroupFilterQuery === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>';
+  });
+  groupOpts += '<option value="__none__"' + (examGroupFilterQuery === '__none__' ? ' selected' : '') + '>بدون مجموعة</option>';
+
+  const toolbarHtml = '<div class="exams-toolbar" style="margin-top:12px">'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+    +   '<button type="button" class="btn btn-primary" data-act="arch-add-exam" data-arch="' + idx + '">' + appIcon('plus', 14) + ' إضافة اختبار جديد</button>'
+    +   '<select class="group-filter" data-act="arch-exam-group-filter" data-arch="' + idx + '" title="تصفية حسب مجموعة الاختبار" style="min-width:130px;padding:4px 8px">' + groupOpts + '</select>'
+    +   '<button type="button" class="btn btn-outline btn-sm" data-act="arch-exam-groups" data-arch="' + idx + '">' + appIcon('tag', 13) + ' مجموعات الاختبار</button>'
+    +   (hiddenList.length > 0 ? '<button type="button" class="btn btn-outline btn-sm" data-act="arch-hidden-exam-students" data-arch="' + idx + '" style="color:#b91c1c;border-color:#fca5a5;font-weight:700">' + appIcon('user-x', 13) + ' المستبعدون (' + hiddenList.length + ')</button>' : '')
+    + '</div>'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+    +   '<span class="muted" style="font-size:12px">' + exams.length + ' اختبار مسجل</span>'
+    +   (exams.length > 0 ? '<button type="button" class="btn btn-outline btn-sm" data-act="arch-print-exams" data-arch="' + idx + '">' + appIcon('printer', 13) + ' PDF</button><button type="button" class="btn btn-outline btn-sm" data-act="arch-export-exams" data-arch="' + idx + '">' + appIcon('download', 13) + ' Excel</button>' : '')
+    + '</div>'
+    + '</div>';
 
   if(exams.length === 0){
-    return '<div class="empty-state" style="padding:24px;text-align:center;background:var(--card);border-radius:12px;margin-top:12px">'
+    return toolbarHtml + '<div class="empty-state" style="padding:24px;text-align:center;background:var(--card);border-radius:12px;margin-top:8px">'
       + '<h3>' + appIcon('file-text', 18) + ' لا توجد اختبارات مسجلة في هذا الشهر المؤرشف</h3>'
       + '<p class="muted">يمكنك إضافة اختبارات ورصد درجاتها مباشرة لهذا الشهر دون الحاجة لاستعادته.</p>'
-      + '<button class="btn btn-primary" onclick="addExamModal(state.archive[' + idx + '], null, true, ' + idx + ')" style="margin-top:10px">' + appIcon('plus', 13) + ' إضافة اختبار جديد</button>'
+      + '<button type="button" class="btn btn-primary" data-act="arch-add-exam" data-arch="' + idx + '" style="margin-top:10px">' + appIcon('plus', 13) + ' إضافة اختبار جديد</button>'
       + '</div>';
   }
 
-  let h = '<div class="table-wrap" style="margin-top:12px"><table id="archExamsTable"><thead><tr>';
+  // Pagination for archive exams
+  const totalArchExamsCount = students.length;
+  let pagedStudents = students;
+  let totalArchExamsPages = 1;
+  let startIdx = 0;
+  if(tablePageSize > 0 && totalArchExamsCount > tablePageSize){
+    totalArchExamsPages = Math.ceil(totalArchExamsCount / tablePageSize);
+    if(archExamsCurrentPage > totalArchExamsPages) archExamsCurrentPage = totalArchExamsPages;
+    if(archExamsCurrentPage < 1) archExamsCurrentPage = 1;
+    startIdx = (archExamsCurrentPage - 1) * tablePageSize;
+    pagedStudents = students.slice(startIdx, startIdx + tablePageSize);
+  } else {
+    archExamsCurrentPage = 1;
+  }
+  const archExamsPagHtml = renderPaginationBarHTML(archExamsCurrentPage, totalArchExamsPages, totalArchExamsCount, tablePageSize, 'archExams');
+
+  let h = toolbarHtml + archExamsPagHtml + '<div class="table-wrap" style="margin-top:8px"><table id="archExamsTable"><thead><tr>';
   h += '<th class="sticky-col">اسم الطالب</th>';
   exams.forEach(ex => {
     h += '<th><div style="font-size:12px;font-weight:800">' + esc(ex.name) + '</div>'
@@ -5774,11 +6090,14 @@ function renderArchExamsTable(a, idx, displayStudents){
     let totalPct = 0, examCount = 0;
     const _exNameNorm = normalizeForSearch(st.name || '');
     const _exPhone = ((st.phone || '') + ' ' + (st.guardianPhone || '') + ' ' + (st.extraPhones||[]).join(' ')).toLowerCase();
+    const eg = examGroups.find(g => g.id === st.examGroupId);
+    const egBadge = eg ? '<span class="exam-group-badge" title="مجموعة الاختبار: ' + esc(eg.name) + '">' + esc(eg.name) + '</span>' : '';
 
     h += '<tr data-sid="' + st.id + '" data-name-norm="' + esc(_exNameNorm) + '" data-phone="' + esc(_exPhone) + '"><td class="sticky-col student-cell">'
       +   '<div class="student-name">'
       +     '<span class="student-num">' + (startIdx + i + 1) + '.</span> '
       +     '<span class="st-name-click" data-act="view-arch-student" data-id="' + st.id + '" data-arch="' + idx + '" style="cursor:pointer;font-weight:700;color:var(--primary);text-decoration:underline">' + esc(st.name) + '</span>'
+      +     egBadge
       +   '</div>'
       +   '<div style="font-size:10px;color:#64748b;direction:ltr;margin-top:2px">' + esc(localPhone(st.phone)) + '</div>'
       + '</td>';
@@ -5796,11 +6115,26 @@ function renderArchExamsTable(a, idx, displayStudents){
     });
 
     const avgPct = examCount > 0 ? Math.round(totalPct / examCount) : null;
-    h += '<td class="exam-avg-cell" style="text-align:center;font-weight:bold">' + (avgPct !== null ? avgPct + '%' : '-') + '</td>';
+    h += '<td class="exam-row-avg" data-sid="' + st.id + '" style="text-align:center;font-weight:800;color:' + (avgPct !== null ? (avgPct >= 50 ? '#15803d' : '#b91c1c') : 'var(--muted)') + '">' + (avgPct !== null ? avgPct + '%' : '-') + '</td>';
     h += '</tr>';
   });
 
-  h += '</tbody></table></div>' + archExamsPagHtml;
+  if(students.length === 0){
+    h += '<tr><td colspan="' + (exams.length + 2) + '" class="empty-state">لا يوجد طلاب لعرض درجاتهم.</td></tr>';
+  }
+  h += '</tbody><tfoot><tr class="count-row"><td class="sticky-col">متوسط درجات الطلاب</td>';
+  exams.forEach(ex => {
+    let sum = 0, cnt = 0;
+    students.forEach(st => {
+      const isExcluded = (a.examExclusions && a.examExclusions[st.id] && a.examExclusions[st.id][ex.id]);
+      if(isExcluded) return;
+      const v = (a.examScores && a.examScores[st.id] && a.examScores[st.id][ex.id]);
+      if(v !== undefined && v !== '' && !isNaN(Number(v))){ sum += Number(v); cnt++; }
+    });
+    const avg = cnt > 0 ? (sum / cnt).toFixed(1) : '-';
+    h += '<td data-foot-eid="' + ex.id + '"><b>' + avg + (cnt > 0 ? ' / ' + ex.maxScore : '') + '</b></td>';
+  });
+  h += '<td></td></tr></tfoot></table></div>' + archExamsPagHtml;
   return h;
 }
 
@@ -6373,7 +6707,7 @@ function heldSessions(sessions, records, isArchive = false){
   return [];
 }
 
-function studentAttendanceMetrics(student, sessions, records, statuses, isArchive = false){
+function studentAttendanceMetrics(student, sessions, records, statuses, isArchive = false, ctxYear = null, ctxMonth = null){
   const stList = statuses || state.settings.statuses;
   const recsMap = (records && student && records[student.id]) || {};
   const today = todayStr();
@@ -6381,8 +6715,13 @@ function studentAttendanceMetrics(student, sessions, records, statuses, isArchiv
   if(held.length === 0){
     return { done: 0, apol: 0, noans: 0, total: 0, pct: 0, ind: null };
   }
+  const hasStart = hasExplicitStudentStart(student);
+  const startInfo = hasStart ? parseExplicitStudentStart(student) : null;
   let done = 0, apol = 0, noans = 0, effectiveTotal = 0;
   held.forEach(s => {
+    if(startInfo && !isSessionEligibleForStudent(s, startInfo, ctxMonth, ctxYear)){
+      return;
+    }
     const stCode = extractRecStatus(recsMap[s.id]);
     const sDate = normalizeComparableDate(s.date);
     // في حصة اليوم الحالي للدرس النشط: إذا لم يُسجل للطالب شيء بعد أثناء التحضير، لا نُدرجها كغياب ضده
@@ -6404,16 +6743,20 @@ function studentAttendanceMetrics(student, sessions, records, statuses, isArchiv
   return { done, apol, noans, total: effectiveTotal, pct, ind };
 }
 
-function computeStats(students, sessions, records, statuses){
+function computeStats(students, sessions, records, statuses, lessonCtx = null){
   const stList = statuses || state.settings.statuses;
   const effSessions = sessions || [];
+  const ctxYear = lessonCtx && lessonCtx.year ? Number(lessonCtx.year) : null;
+  const ctxMonth = lessonCtx && lessonCtx.monthNumber ? Number(lessonCtx.monthNumber) : null;
   return (students || []).map(st => {
     const recs = (records && records[st.id]) || {};
     const counts = {};
     stList.forEach(s => counts[s.id] = 0);
+    const startInfo = hasExplicitStudentStart(st) ? parseExplicitStudentStart(st) : null;
+    const stSessions = startInfo ? effSessions.filter(s => isSessionEligibleForStudent(s, startInfo, ctxMonth, ctxYear)) : effSessions;
     let marked = 0;
     let done = 0;
-    effSessions.forEach(s => {
+    stSessions.forEach(s => {
       const status = extractRecStatus(recs[s.id]);
       if(status){
         marked++;
@@ -6421,7 +6764,7 @@ function computeStats(students, sessions, records, statuses){
         if(isPresentStatus(status, stList)) done++;
       }
     });
-    const total = effSessions.length;
+    const total = stSessions.length;
     const pct = total ? (done === total ? 100 : Math.min(99, Math.round(done / total * 100))) : 0;
     return { st, counts, marked, total, done, pct };
   });
@@ -6496,8 +6839,9 @@ function sortByAttendance(){
   showToastMessage('📈 تم ترتيب الطلاب حسب نسبة الحضور (الأعلى أولاً).');
 }
 
-function showAnalytics(students, sessions, records, title, statuses){
+function showAnalytics(students, sessions, records, title, statuses, lessonCtx){
   const stList = statuses || state.settings.statuses;
+  const activeCtx = lessonCtx || (currentArchiveIdx !== null && state.archive && state.archive[currentArchiveIdx] ? state.archive[currentArchiveIdx] : curLesson());
   const normDates = sessions.map(s => normalizeComparableDate(s.date)).filter(Boolean);
   const dated = normDates;
   const minDate = normDates.length ? normDates.reduce((a,b) => a < b ? a : b) : '';
@@ -6567,7 +6911,7 @@ function showAnalytics(students, sessions, records, title, statuses){
 
     let targetStudents = students;
     const scope = $('#rep_student_scope') ? $('#rep_student_scope').value : 'all';
-    const allRows = computeStats(students, curSessions, records, statuses);
+    const allRows = computeStats(students, curSessions, records, statuses, activeCtx);
     if(scope === 'attended'){
       targetStudents = allRows.filter(r => r.pct > 0).map(r => r.st);
     } else if(scope === 'regular'){
@@ -6578,7 +6922,7 @@ function showAnalytics(students, sessions, records, title, statuses){
       targetStudents = students.filter(st => selectedCustomStudentIds.has(st.id));
     }
 
-    const rows = computeStats(targetStudents, curSessions, records, statuses);
+    const rows = computeStats(targetStudents, curSessions, records, statuses, activeCtx);
     let body = '<div class="table-wrap"><table class="stats-table"><thead><tr><th>الطالب</th>';
     stList.forEach(s => body += '<th>'+esc(s.label)+'</th>');
     body += '<th>نسبة الحضور</th></tr></thead><tbody>';
@@ -6591,8 +6935,8 @@ function showAnalytics(students, sessions, records, title, statuses){
     body += '<p class="muted" style="font-size:12px;margin:6px 0 0">الطلاب المعروضون: <b>' + targetStudents.length + '</b> من إجمالي ' + students.length + ' طالب' + (dated.length ? ' · الحصص المحسوبة: ' + curSessions.filter(s => s.date).length + ' من ' + sessions.length : '') + '</p>';
     $('#analyticsTableWrap').innerHTML = body;
 
-    $('#analyticsCsv').onclick = () => { const gMode = $('#rep_group_by_groups') ? $('#rep_group_by_groups').checked : false; exportCSV(targetStudents, curSessions, records, title, statuses, gMode); };
-    $('#analyticsPdf').onclick = () => { const gMode = $('#rep_group_by_groups') ? $('#rep_group_by_groups').checked : false; printReport(targetStudents, curSessions, records, title, statuses, gMode); };
+    $('#analyticsCsv').onclick = () => { const gMode = $('#rep_group_by_groups') ? $('#rep_group_by_groups').checked : false; exportCSV(targetStudents, curSessions, records, title, statuses, gMode, activeCtx); };
+    $('#analyticsPdf').onclick = () => { const gMode = $('#rep_group_by_groups') ? $('#rep_group_by_groups').checked : false; printReport(targetStudents, curSessions, records, title, statuses, gMode, activeCtx); };
   }
   applyRange();
   if($('#rangeFrom')) $('#rangeFrom').onchange = applyRange;
@@ -6729,6 +7073,9 @@ function comprehensiveData(lesson, fromDate, toDate){
         guardianPhone: st.guardianPhone || '',
         guardianExtraPhones: st.guardianExtraPhones || [],
         groupId: st.groupId || '',
+        startMonth: (st.startMonth !== undefined && st.startMonth !== null && st.startMonth !== '') ? Number(st.startMonth) : null,
+        startYear: (st.startYear !== undefined && st.startYear !== null && st.startYear !== '') ? Number(st.startYear) : null,
+        startDate: normalizeComparableDate(st.startDate || '') || '',
         ids: new Set()
       };
       unifiedList.push(u);
@@ -6741,6 +7088,11 @@ function comprehensiveData(lesson, fromDate, toDate){
       if(st.guardianPhone) u.guardianPhone = st.guardianPhone;
       if(Array.isArray(st.guardianExtraPhones) && st.guardianExtraPhones.length) u.guardianExtraPhones = st.guardianExtraPhones;
       if(st.groupId) u.groupId = st.groupId;
+      if(hasExplicitStudentStart(st)){
+        u.startMonth = (st.startMonth !== undefined && st.startMonth !== null && st.startMonth !== '') ? Number(st.startMonth) : u.startMonth;
+        u.startYear = (st.startYear !== undefined && st.startYear !== null && st.startYear !== '') ? Number(st.startYear) : u.startYear;
+        if(st.startDate) u.startDate = normalizeComparableDate(st.startDate) || u.startDate;
+      }
     }
     if(st.id){
       u.ids.add(st.id);
@@ -6752,8 +7104,20 @@ function comprehensiveData(lesson, fromDate, toDate){
   months.forEach(m => {
     (m.students || []).forEach(st => registerStudentInMap(st));
   });
+  // ضمان تحديث بيانات البداية والتواصل من الشهر الحالي حتى إن لم تبدأ حصصه بعد
+  if(lesson && Array.isArray(lesson.students)){
+    lesson.students.forEach(st => {
+      const norm = normalizeForSearch(st.name || '');
+      if((st.id && idToUnified.has(st.id)) || (norm && keyToUnified.has(norm))){
+        registerStudentInMap(st);
+      }
+    });
+  }
 
-  const grandTotalSessions = months.reduce((acc, m) => acc + (m.sessions ? m.sessions.length : 0), 0);
+  const reportTotalSessions = months.reduce((acc, m) => acc + (m.sessions ? m.sessions.length : 0), 0);
+  const minQualifySessions = reportTotalSessions <= 1
+    ? 1
+    : (reportTotalSessions < 6 ? Math.max(2, Math.ceil(reportTotalSessions * 0.5)) : Math.max(4, Math.ceil(reportTotalSessions * 0.5)));
 
   const rows = unifiedList.map(u => {
     const st = {
@@ -6763,13 +7127,17 @@ function comprehensiveData(lesson, fromDate, toDate){
       extraPhones: u.extraPhones,
       guardianPhone: u.guardianPhone,
       guardianExtraPhones: u.guardianExtraPhones,
-      groupId: u.groupId
+      groupId: u.groupId,
+      startMonth: u.startMonth,
+      startYear: u.startYear,
+      startDate: u.startDate
     };
+    const startInfo = resolveStudentStartInfo(u, lesson, months);
+    const startLabel = (startInfo && startInfo.startMonth && startInfo.startYear) ? (startInfo.startMonth + '/' + startInfo.startYear) : '';
     let totalExamPctSum = 0;
     let totalExamCount = 0;
 
     const per = months.map(m => {
-      // العثور على كافة المعرفات المحتملة للطالب داخل هذا الشهر
       const monthIds = Array.from(u.ids);
       const normUName = normalizeForSearch(u.name || '');
       const monthStudent = (m.students || []).find(s => u.ids.has(s.id) || (normUName && normalizeForSearch(s.name) === normUName));
@@ -6777,7 +7145,9 @@ function comprehensiveData(lesson, fromDate, toDate){
         monthIds.unshift(monthStudent.id);
       }
       const inMonth = !!monthStudent;
-      const ps = m.sessions || [];
+      const isPreStart = isMonthPreStartForStudent(m.year, m.monthNumber, startInfo);
+      const rawPs = m.sessions || [];
+      const ps = isPreStart ? [] : rawPs.filter(s => isSessionEligibleForStudent(s, startInfo, m.monthNumber, m.year));
       const mEff = m.eff || effectiveStatuses(lesson);
 
       let done = 0;
@@ -6799,14 +7169,14 @@ function comprehensiveData(lesson, fromDate, toDate){
 
       const total = ps.length;
       const pct = total ? (done === total ? 100 : Math.min(99, Math.round(done / total * 100))) : 0;
-      const attendedMonth = (done > 0);
-      const enrolledInMonth = inMonth || hasAnyStatus;
+      const attendedMonth = !isPreStart && (done > 0);
+      const enrolledInMonth = !isPreStart && (inMonth || hasAnyStatus);
 
       // 2. Exam stats for this month
       let mExamPctSum = 0;
       let mExamCount = 0;
       const isHidden = monthIds.some(mid => (m.hiddenExamStudents || []).includes(mid));
-      if(!isHidden){
+      if(!isPreStart && !isHidden){
         (m.exams || []).forEach(ex => {
           const isExcluded = monthIds.some(mid => !!(m.examExclusions && m.examExclusions[mid] && m.examExclusions[mid][ex.id]));
           if(isExcluded) return;
@@ -6835,6 +7205,7 @@ function comprehensiveData(lesson, fromDate, toDate){
         pct: pct,
         attendedMonth: attendedMonth,
         enrolledInMonth: enrolledInMonth,
+        isPreStart: isPreStart,
         examAvgPct: examAvgPct,
         examCount: mExamCount,
         isHiddenFromExams: isHidden
@@ -6842,15 +7213,26 @@ function comprehensiveData(lesson, fromDate, toDate){
     });
 
     const totDone = per.reduce((acc, p) => acc + p.done, 0);
-    const tot = { done: totDone, total: grandTotalSessions };
-    const pct = grandTotalSessions ? (totDone === grandTotalSessions ? 100 : Math.min(99, Math.round(totDone / grandTotalSessions * 100))) : 0;
+    const eligibleTotal = per.reduce((acc, p) => acc + (p.isPreStart ? 0 : p.total), 0);
+    const tot = { done: totDone, total: eligibleTotal };
+    const pct = eligibleTotal ? (totDone === eligibleTotal ? 100 : Math.min(99, Math.round(totDone / eligibleTotal * 100))) : 0;
+    const isNewcomer = (reportTotalSessions > 1) && (eligibleTotal > 0) && (eligibleTotal < minQualifySessions);
     const totExamPct = totalExamCount > 0 ? Math.round(totalExamPctSum / totalExamCount) : null;
 
-    return { st: st, allIds: Array.from(u.ids), per: per, tot: tot, pct: pct, totExamPct: totExamPct, totalExamCount: totalExamCount };
+    return { st: st, allIds: Array.from(u.ids), per: per, tot: tot, pct: pct, startInfo: startInfo, startLabel: startLabel, isNewcomer: isNewcomer, eligibleTotal: eligibleTotal, totExamPct: totExamPct, totalExamCount: totalExamCount };
   });
 
-  rows.sort((x,y) => (y.pct - x.pct) || (y.tot.done - x.tot.done) || (x.st.name || '').localeCompare(y.st.name || '', 'ar'));
-  return { months: months, rows: rows, range: { from: fromDate || '', to: toDate || '' } };
+  // ترتيب ثنائي المستويات: (0) المؤهلون المستمرون، (1) الطلاب الجدد، (2) من لم يحضروا أي حصة
+  rows.sort((x, y) => {
+    const xTier = (x.pct === 0 && x.tot.done === 0) ? 2 : (x.isNewcomer ? 1 : 0);
+    const yTier = (y.pct === 0 && y.tot.done === 0) ? 2 : (y.isNewcomer ? 1 : 0);
+    if(xTier !== yTier) return xTier - yTier;
+    if(xTier === 1){
+      return (y.tot.done - x.tot.done) || (y.pct - x.pct) || (x.st.name || '').localeCompare(y.st.name || '', 'ar');
+    }
+    return (y.pct - x.pct) || (y.tot.done - x.tot.done) || (x.st.name || '').localeCompare(y.st.name || '', 'ar');
+  });
+  return { months: months, rows: rows, reportTotalSessions: reportTotalSessions, minQualifySessions: minQualifySessions, range: { from: fromDate || '', to: toDate || '' } };
 }
 
 function compAttendanceColors(pct, missedCount){
@@ -6963,10 +7345,18 @@ function showComprehensiveReport(lesson, initialMode){
     let t = '<div class="table-wrap" style="max-height:55vh;overflow:auto"><table class="stats-table comp-table"><thead><tr><th class="sticky-col">الطالب</th>';
     months.forEach(a => t += '<th>' + a.monthNumber + '/' + a.year + '</th>');
     
+    const studentMetaCell = (r) => {
+      const ph = localPhone(r.st.phone);
+      const badgeNew = r.isNewcomer ? '<span class="badge-newcomer" title="طالب جديد (حضر حصصاً أقل من الحد التأهيلي للفترة)">طالب جديد</span>' : '';
+      const badgeStart = r.startLabel ? ('<span class="badge-start">بداية: ' + esc(r.startLabel) + '</span>') : '';
+      const subLine = ph ? ('<span class="comp-st-phone">' + esc(ph) + '</span>') : '';
+      const badgesLine = (badgeStart || badgeNew) ? ('<div class="comp-st-badges">' + badgeStart + badgeNew + '</div>') : '';
+      return '<td class="sticky-col"><span class="comp-st-name">' + esc(r.st.name) + '</span>' + subLine + badgesLine + '</td>';
+    };
     if(currentCompMode === 'attendance'){
       t += '<th>النسبة الكلية</th></tr></thead><tbody>';
       rows.forEach(r => {
-        t += '<tr><td class="sticky-col"><span class="comp-st-name">' + esc(r.st.name) + '</span><span class="comp-st-phone">' + esc(localPhone(r.st.phone)) + '</span></td>';
+        t += '<tr>' + studentMetaCell(r);
         r.per.forEach(p => {
           if(!p.attendedMonth){
             t += '<td></td>';
@@ -6983,7 +7373,7 @@ function showComprehensiveReport(lesson, initialMode){
     } else if(currentCompMode === 'exams'){
       t += '<th>متوسط الاختبارات</th></tr></thead><tbody>';
       rows.forEach(r => {
-        t += '<tr><td class="sticky-col"><span class="comp-st-name">' + esc(r.st.name) + '</span><span class="comp-st-phone">' + esc(localPhone(r.st.phone)) + '</span></td>';
+        t += '<tr>' + studentMetaCell(r);
         r.per.forEach(p => {
           if(p.isHiddenFromExams){
             t += '<td><span class="muted" style="font-size:10px">🚫 مستبعد</span></td>';
@@ -7000,7 +7390,7 @@ function showComprehensiveReport(lesson, initialMode){
     } else { // combined
       t += '<th>الإجمالي (حضور / اختبارات)</th></tr></thead><tbody>';
       rows.forEach(r => {
-        t += '<tr><td class="sticky-col"><span class="comp-st-name">' + esc(r.st.name) + '</span><span class="comp-st-phone">' + esc(localPhone(r.st.phone)) + '</span></td>';
+        t += '<tr>' + studentMetaCell(r);
         r.per.forEach(p => {
           if(!p.attendedMonth && p.examAvgPct === null && !p.isHiddenFromExams){
             t += '<td></td>';
@@ -7025,7 +7415,8 @@ function showComprehensiveReport(lesson, initialMode){
       });
     }
     t += '</tbody></table></div>';
-    t += '<p class="muted" style="font-size:12px;margin:6px 0 0">الطلاب المعروضون: <b>' + rows.length + '</b> من إجمالي ' + curData.rows.length + ' طالب' + (compScope === 'current_month' ? ' (المقيدون في الشهر الحالي فقط)' : '') + '</p>';
+    const hasNewcomers = rows.some(r => r.isNewcomer);
+    t += '<p class="muted" style="font-size:12px;margin:6px 0 0">الطلاب المعروضون: <b>' + rows.length + '</b> من إجمالي ' + curData.rows.length + ' طالب' + (compScope === 'current_month' ? ' (المقيدون في الشهر الحالي فقط)' : '') + (hasNewcomers ? ' · <span class="badge-newcomer">طالب جديد</span> يظهر بعد الطلاب المستمرين لضمان عدالة الترتيب.' : '') + '</p>';
     $('#compTableWrap').innerHTML = t;
   }
   applyRange();
@@ -7095,7 +7486,7 @@ function showComprehensiveReport(lesson, initialMode){
 }
 
 /* ===== 📊 محرك تصدير جداول الإكسيل النظيفة والقابلة للتعديل (.xls) (v52) ===== */
-function formatExcelStudentCell(st){
+function formatExcelStudentCell(st, extraLines){
   if(!st) return '';
   const phones = [];
   if(st.phone) phones.push(localPhone(st.phone));
@@ -7107,6 +7498,11 @@ function formatExcelStudentCell(st){
   uniquePhones.forEach(ph => {
     html += '<br style="mso-data-placement:same-cell;"><span class="st-phone" style="mso-number-format:\'\\@\'">' + esc(ph) + '</span>';
   });
+  if(Array.isArray(extraLines)){
+    extraLines.filter(Boolean).forEach(line => {
+      html += '<br style="mso-data-placement:same-cell;"><span style="font-size:8pt;color:#3730a3;font-weight:bold;mso-number-format:\'\\@\'">' + esc(line) + '</span>';
+    });
+  }
   return html;
 }
 
@@ -7196,7 +7592,10 @@ function exportComprehensiveCSV(lesson, data, mode, groupByGroups){
     if(sec.list.length === 0) return;
     sec.list.forEach((r) => {
       tableHtml += '<tr>';
-      tableHtml += '<td class="name-td" style="mso-number-format:\'\\@\'">' + formatExcelStudentCell(r.st) + '</td>';
+      const xlExtra = [];
+      if(r.startLabel) xlExtra.push('بداية: ' + r.startLabel + (r.isNewcomer ? ' (طالب جديد)' : ''));
+      else if(r.isNewcomer) xlExtra.push('طالب جديد');
+      tableHtml += '<td class="name-td" style="mso-number-format:\'\\@\'">' + formatExcelStudentCell(r.st, xlExtra) + '</td>';
       if(groupByGroups) tableHtml += '<td>' + esc(sec.name || '-') + '</td>';
 
       if(compMode === 'attendance'){
@@ -7289,7 +7688,9 @@ function printComprehensiveReport(lesson, data, mode, groupByGroups){
 
     sec.list.forEach((r) => {
       globalOrderIdx++;
-      html += '<tr><td class="' + ordClass + '">' + globalOrderIdx + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-weight:400;font-size:7px;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      const pdfTags = (r.startLabel ? '<span class="badge-start" style="font-size:6.5px;padding:0 4px">بداية: ' + esc(r.startLabel) + '</span>' : '')
+        + (r.isNewcomer ? ' <span class="badge-newcomer" style="font-size:6.5px;padding:0 4px">طالب جديد</span>' : '');
+      html += '<tr><td class="' + ordClass + '">' + globalOrderIdx + '</td><td class="r-name">' + esc(r.st.name) + (localPhone(r.st.phone) ? '<br><span style="font-weight:400;font-size:7px;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span>' : '') + (pdfTags ? '<br>' + pdfTags : '') + '</td>';
 
       if(compMode === 'attendance'){
         r.per.forEach(p => {
@@ -7352,7 +7753,8 @@ function downloadComprehensivePrintableHTML(lesson, data, mode){
   if(compMode === 'attendance'){
     html += '<th>النسبة الكلية</th></tr></thead><tbody>';
     rows.forEach((r, i) => {
-      html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      const hTags = (r.startLabel ? '<span class="badge-start" style="font-size:7px;padding:1px 4px">بداية: ' + esc(r.startLabel) + '</span>' : '') + (r.isNewcomer ? ' <span class="badge-newcomer" style="font-size:7px;padding:1px 4px">طالب جديد</span>' : '');
+      html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span>' + (hTags ? '<br>' + hTags : '') + '</td>';
       r.per.forEach(p => {
         if(!p.attendedMonth){
           html += '<td style="background:#ffffff"></td>';
@@ -7369,7 +7771,8 @@ function downloadComprehensivePrintableHTML(lesson, data, mode){
   } else if(compMode === 'exams'){
     html += '<th>متوسط الاختبارات</th></tr></thead><tbody>';
     rows.forEach((r, i) => {
-      html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      const hTags = (r.startLabel ? '<span class="badge-start" style="font-size:7px;padding:1px 4px">بداية: ' + esc(r.startLabel) + '</span>' : '') + (r.isNewcomer ? ' <span class="badge-newcomer" style="font-size:7px;padding:1px 4px">طالب جديد</span>' : '');
+      html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span>' + (hTags ? '<br>' + hTags : '') + '</td>';
       r.per.forEach(p => {
         if(p.isHiddenFromExams) html += '<td><span style="font-size:7px;color:#dc2626">🚫 مستبعد</span></td>';
         else if(p.examAvgPct !== null) html += '<td><b>' + p.examAvgPct + '%</b><br><span style="font-size:7px;color:#64748b">(' + p.examCount + ' اخت)</span></td>';
@@ -7380,7 +7783,8 @@ function downloadComprehensivePrintableHTML(lesson, data, mode){
   } else {
     html += '<th>الإجمالي</th></tr></thead><tbody>';
     rows.forEach((r, i) => {
-      html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span></td>';
+      const hTags = (r.startLabel ? '<span class="badge-start" style="font-size:7px;padding:1px 4px">بداية: ' + esc(r.startLabel) + '</span>' : '') + (r.isNewcomer ? ' <span class="badge-newcomer" style="font-size:7px;padding:1px 4px">طالب جديد</span>' : '');
+      html += '<tr><td class="' + ordClass + '">' + (i + 1) + '</td><td class="r-name">' + esc(r.st.name) + '<br><span style="font-size:7px;color:#64748b;direction:ltr">' + esc(localPhone(r.st.phone)) + '</span>' + (hTags ? '<br>' + hTags : '') + '</td>';
       r.per.forEach(p => {
         if(!p.attendedMonth && p.examAvgPct === null && !p.isHiddenFromExams){
           html += '<td style="background:#ffffff"></td>';
@@ -7417,6 +7821,8 @@ function downloadPrintableReportHTML(bodyHtml, filename){
     + '.r-sub { font-size: 13px; font-weight: 700; color: #64748b; text-align: center; margin-bottom: 12px; }\n'
     + '.r-name { text-align: right !important; font-weight: 700; }\n'
     + '.r-foot { font-size: 11px; color: #64748b; margin-top: 10px; text-align: center; font-weight: 600; }\n'
+    + '.badge-start { display:inline-block; background:#e0e7ff; color:#3730a3; border-radius:999px; font-weight:700; }\n'
+    + '.badge-newcomer { display:inline-block; background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:999px; font-weight:800; }\n'
     + '@media print {\n'
     + '  body { padding: 0; }\n'
     + '  table.r-table { page-break-inside: auto; }\n'
@@ -7719,10 +8125,10 @@ function openExamReportModal(lesson){
 }
 
 /* ---------- تصدير CSV ---------- */
-function exportCSV(students, sessions, records, title, statuses, groupByGroups){
+function exportCSV(students, sessions, records, title, statuses, groupByGroups, lessonCtx){
   const sd = state.settings;
   const stList = statuses || state.settings.statuses;
-  const curL = curLesson();
+  const curL = lessonCtx || (currentArchiveIdx !== null && state.archive && state.archive[currentArchiveIdx] ? state.archive[currentArchiveIdx] : curLesson());
   const groups = (curL && curL.groups) ? curL.groups : [];
   const safe = (title || 'حضور').replace(/[^\w\u0600-\u06FF ]/g, '');
 
@@ -7746,10 +8152,13 @@ function exportCSV(students, sessions, records, title, statuses, groupByGroups){
   stList.forEach(s => tableHtml += '<th>' + esc(s.label) + '</th>');
   tableHtml += '<th>نسبة الحضور %</th></tr></thead><tbody>';
 
-  const calcSessionsForPct = heldSessions(sessions, records, false);
+  const isArchCtx = !!(curL && curL.lessonId && !state.lessons.some(x => x === curL));
+  const calcSessionsForPct = heldSessions(sessions, records, isArchCtx);
+  const ctxYear = curL && curL.year ? Number(curL.year) : null;
+  const ctxMonth = curL && curL.monthNumber ? Number(curL.monthNumber) : null;
   groupsToIterate.forEach(sec => {
     if(sec.list.length === 0) return;
-    const rows = computeStats(sec.list, sessions, records, stList);
+    const rows = computeStats(sec.list, sessions, records, stList, curL);
     rows.forEach((r) => {
       tableHtml += '<tr>';
       tableHtml += '<td class="name-td" style="mso-number-format:\'\\@\'">' + formatExcelStudentCell(r.st) + '</td>';
@@ -7774,8 +8183,11 @@ function exportCSV(students, sessions, records, title, statuses, groupByGroups){
       tableHtml += '<td>' + esc(note) + '</td>';
       stList.forEach(s => tableHtml += '<td><b>' + (r.counts[s.id] || 0) + '</b></td>');
 
-      const heldCount = calcSessionsForPct.length || sessions.length;
-      const effPct = heldCount ? (r.done >= heldCount ? 100 : Math.min(99, Math.round(r.done / heldCount * 100))) : r.pct;
+      const stStart = hasExplicitStudentStart(r.st) ? parseExplicitStudentStart(r.st) : null;
+      const baseCalc = calcSessionsForPct.length ? calcSessionsForPct : sessions;
+      const stCalc = stStart ? baseCalc.filter(s => isSessionEligibleForStudent(s, stStart, ctxMonth, ctxYear)) : baseCalc;
+      const heldCount = stCalc.length;
+      const effPct = heldCount ? (r.done >= heldCount ? 100 : Math.min(99, Math.round(r.done / heldCount * 100))) : 0;
       const totClass = effPct >= 100 ? 'pill-excellent' : (effPct >= 50 ? 'pill-medium' : 'pill-warning');
       tableHtml += '<td class="' + totClass + '" style="mso-number-format:\'\\@\'"><span class="fraction">' + effPct + '%</span></td></tr>';
     });
@@ -7841,9 +8253,10 @@ function saveCurrentLessonAsPdf(){
   printReport(students, L.sessions, L.records, reportTitle, eff);
 }
 
-function printReport(students, sessions, records, title, statuses, groupByGroups){
-  const rows = computeStats(students, sessions, records, statuses);
-  const html = buildReportHTML(students, sessions, records, rows, title, statuses, groupByGroups);
+function printReport(students, sessions, records, title, statuses, groupByGroups, lessonCtx){
+  const activeCtx = lessonCtx || (currentArchiveIdx !== null && state.archive && state.archive[currentArchiveIdx] ? state.archive[currentArchiveIdx] : curLesson());
+  const rows = computeStats(students, sessions, records, statuses, activeCtx);
+  const html = buildReportHTML(students, sessions, records, rows, title, statuses, groupByGroups, activeCtx);
   showSavePdfGuide(() => {
     $('#printPageRule').textContent = '@page{size:A4 portrait;margin:8mm}';
     $('#printArea').innerHTML = html;
@@ -7993,11 +8406,11 @@ function exportBlankSheetExcel(lesson){
   downloadExcelTable(tableHtml, 'ورقة_حضور_فارغة_' + safe + '_' + todayStr(), 'ورقة الحضور');
 }
 
-function buildReportHTML(students, sessions, records, rows, title, statuses, groupByGroups){
+function buildReportHTML(students, sessions, records, rows, title, statuses, groupByGroups, lessonCtx){
   const sd = state.settings;
   const ordClass = ordColClass(students.length);
   const stList = statuses || state.settings.statuses;
-  const curL = curLesson();
+  const curL = lessonCtx || (currentArchiveIdx !== null && state.archive && state.archive[currentArchiveIdx] ? state.archive[currentArchiveIdx] : curLesson());
   const groups = (curL && curL.groups) ? curL.groups : [];
 
   let groupsToIterate = [];
@@ -10194,14 +10607,19 @@ function sessionSummary(lesson, session, statuses){
 function buildStudentSummaryText(lesson, student, includeAll){
   const lessonId = lesson.lessonId || lesson.id;
   const lessonName = lesson.lessonName || lesson.name || 'درس';
-  const months = [];
+  const rawMonths = [];
   const pushMonth = (src, isArch) => {
     if(!src) return;
     const held = heldSessions(src.sessions || [], src.records || {}, isArch);
     const sessList = held.length ? held : pastSessions(src.sessions || []);
-    months.push({
+    rawMonths.push({
       title: 'شهر ' + src.monthNumber + '/' + src.year,
+      monthNumber: src.monthNumber,
+      year: src.year,
       sessions: sessList,
+      students: src.students || [],
+      records: src.records || {},
+      examScores: src.examScores || {},
       container: src,
       eff: effectiveStatuses(src)
     });
@@ -10214,11 +10632,20 @@ function buildStudentSummaryText(lesson, student, includeAll){
     const curL = state.lessons.find(x => x.id === lessonId);
     if(curL && curL !== lesson) pushMonth(curL, false);
   }
-  if(!includeAll || !months.some(m => m.title === ('شهر ' + lesson.monthNumber + '/' + lesson.year))){
+  if(!includeAll || !rawMonths.some(m => m.title === ('شهر ' + lesson.monthNumber + '/' + lesson.year))){
     pushMonth(lesson, !!lesson.lessonId && !state.lessons.some(x => x === lesson));
   }
+  const stStartInfo = resolveStudentStartInfo(student, lesson, rawMonths);
+  const months = rawMonths.map(m => {
+    if(includeAll && isMonthPreStartForStudent(m.year, m.monthNumber, stStartInfo)) return null;
+    const filteredSess = (m.sessions || []).filter(s => isSessionEligibleForStudent(s, stStartInfo, m.monthNumber, m.year));
+    return Object.assign({}, m, { sessions: filteredSess });
+  }).filter(Boolean);
   let text = '📋 ملخص حضور الطالب: ' + student.name + '\n';
   text += '📌 ' + lessonName + '\n';
+  if(stStartInfo && stStartInfo.startMonth && stStartInfo.startYear){
+    text += '📅 بداية الالتحاق: شهر ' + stStartInfo.startMonth + '/' + stStartInfo.startYear + (stStartInfo.startDate ? ' (' + stStartInfo.startDate + ')' : '') + '\n';
+  }
   let totalDone = 0, totalSessions = 0;
   months.forEach(m => {
     const mEff = m.eff || state.settings.statuses;
@@ -10312,7 +10739,7 @@ function updateStudentRowIndicatorUI(studentId, container, isArchive){
   if(!row) return;
   const nameWrap = row.querySelector('.student-name');
   if(!nameWrap) return;
-  const met = studentAttendanceMetrics(stObj, container.sessions || [], container.records || {}, effectiveStatuses(container), !!isArchive);
+  const met = studentAttendanceMetrics(stObj, container.sessions || [], container.records || {}, effectiveStatuses(container), !!isArchive, container.year, container.monthNumber);
   const oldBadge = nameWrap.querySelector('.badge-indicator');
   if(!met.ind){
     if(oldBadge) oldBadge.remove();
@@ -12093,7 +12520,8 @@ function openStudentProfile(student, lesson){
   if(!student || !lesson) return;
   const g = (lesson.groups||[]).find(x => x.id === student.groupId);
   const eff = effectiveStatuses(lesson);
-  const met = studentAttendanceMetrics(student, lesson.sessions, lesson.records || {}, eff, false);
+  const met = studentAttendanceMetrics(student, lesson.sessions, lesson.records || {}, eff, false, lesson.year, lesson.monthNumber);
+  const stStartInfo = resolveStudentStartInfo(student, lesson);
   const ps = heldSessions(lesson.sessions, lesson.records || {}, false);
   const doneCount = met.done;
   const apolCount = met.apol;
@@ -12183,6 +12611,7 @@ function openStudentProfile(student, lesson){
     + '<div class="profile-name">' + esc(student.name) + '</div>'
     + '<div class="profile-badges">'
     +   (g ? '<span class="badge-group">' + esc(g.name) + '</span>' : '')
+    +   (stStartInfo && stStartInfo.startMonth && stStartInfo.startYear ? '<span class="badge-start">بداية: ' + stStartInfo.startMonth + '/' + stStartInfo.startYear + (stStartInfo.startDate ? ' (' + esc(stStartInfo.startDate) + ')' : '') + '</span>' : '')
     +   (lesson.subscription ? '<span class="paid-toggle" style="margin:0">' + (student.paid ? appIcon('check', 11) + ' مسدد الاشتراك' : appIcon('x', 11) + ' لم يسدد') + '</span>' : '')
     +   (ind ? '<span class="badge-indicator" style="background:'+ind.color+'">' + esc(ind.label) + ' (' + pct + '%)</span>' : '')
     + '</div>'
@@ -12306,6 +12735,23 @@ function studentForm(lesson, student, isArchive, archIdx){
     + '</div>'
     + '<div class="form-row"><label>ملاحظات في الملف الشخصي (اختياري)<textarea id="f_profileNotes" rows="2" placeholder="ملاحظات وسلوك ومستوى الطالب...">'+esc(student?student.profileNotes||'':'')+'</textarea></label></div>';
 
+  const _nowStr = todayStr();
+  const _nowY = Number(_nowStr.slice(0, 4));
+  const _nowM = Number(_nowStr.slice(5, 7));
+  const _defM = isEdit ? (student.startMonth || '') : (lesson.monthNumber || _nowM);
+  const _defY = isEdit ? (student.startYear || '') : (lesson.year || _nowY);
+  const _defD = isEdit ? (student.startDate || '') : ((Number(_defY) === _nowY && Number(_defM) === _nowM) ? _nowStr : '');
+  const _startMonthOpts = '<option value="">-- تلقائي --</option>'
+    + Array.from({length: 12}, (_, i) => i + 1).map(m => '<option value="' + m + '"' + (Number(_defM) === m ? ' selected' : '') + '>شهر ' + m + '</option>').join('');
+  const startInfoHTML = '<div class="form-row" style="margin-top:8px;padding:10px 12px;background:#f8fafc;border:1px solid var(--border);border-radius:10px">'
+    + '<div style="font-weight:800;font-size:12.5px;margin-bottom:8px;color:var(--primary)">' + appIcon('calendar', 13) + ' بداية الطالب في الدرس (لعدم خصم شهور أو حصص قبل انضمامه)</div>'
+    + '<div class="grid2">'
+    +   '<label>شهر البداية<select id="f_startMonth">' + _startMonthOpts + '</select></label>'
+    +   '<label>سنة البداية<input id="f_startYear" type="number" min="2000" max="2050" value="' + esc(_defY ? String(_defY) : '') + '" placeholder="مثال: 2026"></label>'
+    + '</div>'
+    + '<div class="form-row" style="margin:6px 0 0"><label>تاريخ يوم الالتحاق (اختياري)<input id="f_startDate" type="date" value="' + esc(_defD) + '"></label></div>'
+    + '</div>';
+
   openModal(isEdit ? 'تعديل عضو' : 'إضافة عضو جديد',
     photoHTML
     + '<div class="form-row"><label>الاسم<input id="f_name" type="text" value="'+esc(student?student.name:'')+'"></label></div>'
@@ -12313,6 +12759,7 @@ function studentForm(lesson, student, isArchive, archIdx){
     + guardianHTML
     + extrasHTML
     + groupSel
+    + startInfoHTML
     + profileExtraHTML
     + fieldInputs
     + syncSwitchHTML
@@ -12383,6 +12830,15 @@ function studentForm(lesson, student, isArchive, archIdx){
     if($('#addGuardianExtra')) $('#addGuardianExtra').onclick = () => addGuardianExtraRow('');
   }
   bindContactPickers();
+  if($('#f_startDate')){
+    $('#f_startDate').onchange = () => {
+      const d = normalizeComparableDate($('#f_startDate').value);
+      if(d && d.length >= 10){
+        if($('#f_startYear')) $('#f_startYear').value = Number(d.slice(0, 4));
+        if($('#f_startMonth')) $('#f_startMonth').value = String(Number(d.slice(5, 7)));
+      }
+    };
+  }
 
   $('#f_save').onclick = () => {
     const nm = $('#f_name').value.trim();
@@ -12393,6 +12849,13 @@ function studentForm(lesson, student, isArchive, archIdx){
     const age = ($('#f_age') ? $('#f_age').value : '').trim();
     const eml = ($('#f_email') ? $('#f_email').value : '').trim();
     const pNotes = ($('#f_profileNotes') ? $('#f_profileNotes').value : '').trim();
+    const rawStartD = normalizeComparableDate($('#f_startDate') ? $('#f_startDate').value : '') || '';
+    let stMonth = ($('#f_startMonth') && $('#f_startMonth').value) ? (parseInt($('#f_startMonth').value, 10) || null) : null;
+    let stYear = ($('#f_startYear') && $('#f_startYear').value) ? (parseInt($('#f_startYear').value, 10) || null) : null;
+    if(rawStartD && rawStartD.length >= 10){
+      if(!stYear) stYear = Number(rawStartD.slice(0, 4)) || null;
+      if(!stMonth) stMonth = Number(rawStartD.slice(5, 7)) || null;
+    }
     const fields = {};
     $$('#modalBody .f-field').forEach(inp => { fields[inp.dataset.fid] = inp.value; });
     if(!nm){ alert('اكتب الاسم.'); return; }
@@ -12442,9 +12905,15 @@ function studentForm(lesson, student, isArchive, archIdx){
       student.email = eml;
       student.profileNotes = pNotes;
       student.photo = photoBase64;
+      student.startMonth = stMonth;
+      student.startYear = stYear;
+      student.startDate = rawStartD;
     } else {
       if(!Array.isArray(lesson.students)) lesson.students = [];
       const refSt = linkedArchiveStudent;
+      const finStartM = stMonth || (refSt && refSt.startMonth) || null;
+      const finStartY = stYear || (refSt && refSt.startYear) || null;
+      const finStartD = rawStartD || (refSt && refSt.startDate) || '';
       lesson.students.push({
         id: (refSt && refSt.id) ? refSt.id : uid('s'),
         name: nm,
@@ -12460,7 +12929,10 @@ function studentForm(lesson, student, isArchive, archIdx){
         age: age || (refSt && refSt.age) || '',
         email: eml || (refSt && refSt.email) || '',
         profileNotes: pNotes || (refSt && refSt.profileNotes) || '',
-        photo: photoBase64 || (refSt && refSt.photo) || ''
+        photo: photoBase64 || (refSt && refSt.photo) || '',
+        startMonth: finStartM,
+        startYear: finStartY,
+        startDate: finStartD
       });
     }
 
@@ -12482,6 +12954,9 @@ function studentForm(lesson, student, isArchive, archIdx){
           if(eml) matchA.email = eml;
           if(pNotes) matchA.profileNotes = pNotes;
           if(photoBase64) matchA.photo = photoBase64;
+          matchA.startMonth = stMonth;
+          matchA.startYear = stYear;
+          matchA.startDate = rawStartD;
         }
       });
     }
@@ -12504,6 +12979,9 @@ function studentForm(lesson, student, isArchive, archIdx){
           match.email = eml;
           match.profileNotes = pNotes;
           if(photoBase64) match.photo = photoBase64;
+          match.startMonth = stMonth;
+          match.startYear = stYear;
+          match.startDate = rawStartD;
         }
       }
       (state.archive || []).forEach(otherA => {
@@ -12522,6 +13000,9 @@ function studentForm(lesson, student, isArchive, archIdx){
               matchA.email = eml;
               matchA.profileNotes = pNotes;
               if(photoBase64) matchA.photo = photoBase64;
+              matchA.startMonth = stMonth;
+              matchA.startYear = stYear;
+              matchA.startDate = rawStartD;
             }
           }
         }
@@ -14117,6 +14598,7 @@ function bindEvents(){
     selectedStudentIds.clear();
     renderLessonDetail();
   };
+  if($('#bulkSetStartBtn')) $('#bulkSetStartBtn').onclick = () => { const L = curLesson(); if(L) bulkSetStartModal(L, false, null); };
   if($('#bulkMoveBtn')) $('#bulkMoveBtn').onclick = () => { const L = curLesson(); if(L) bulkMoveStudentsModal(L, false); };
   if($('#bulkCopyBtn')) $('#bulkCopyBtn').onclick = () => { const L = curLesson(); if(L) bulkMoveStudentsModal(L, true); };
 
@@ -14198,10 +14680,20 @@ function bindEvents(){
         if(L) renderExamsTable(L);
       } else if(prefix === 'arch'){
         archiveCurrentPage += delta;
-        if(currentArchiveIdx !== null) renderArchiveDetail(currentArchiveIdx);
+        if(currentArchiveIdx !== null && state.archive[currentArchiveIdx]){
+          const wrap = $('#archAttendanceWrap');
+          const a = state.archive[currentArchiveIdx];
+          if(wrap){ wrap.innerHTML = archiveTableHTML(a, currentArchiveIdx, effectiveStatuses(a), getArchiveDisplayStudents(a)); }
+          else renderArchiveDetail(currentArchiveIdx);
+        }
       } else if(prefix === 'archExams'){
         archExamsCurrentPage += delta;
-        if(currentArchiveIdx !== null) renderArchiveDetail(currentArchiveIdx);
+        if(currentArchiveIdx !== null && state.archive[currentArchiveIdx]){
+          const wrap = $('#archExamsWrap');
+          const a = state.archive[currentArchiveIdx];
+          if(wrap){ wrap.innerHTML = renderArchExamsTable(a, currentArchiveIdx, getArchiveDisplayStudents(a)); }
+          else renderArchiveDetail(currentArchiveIdx);
+        }
       }
       return;
     }
@@ -14222,17 +14714,11 @@ function bindEvents(){
 
   if($('#reportsMenuBtn')) $('#reportsMenuBtn').onclick = () => toggleDropdown('reportsMenu', 'reportsMenuBtn');
   if($('#manageMenuBtn')) $('#manageMenuBtn').onclick = () => toggleDropdown('manageMenu', 'manageMenuBtn');
-  /* إغلاق عند الضغط خارج القائمة */
+  /* إغلاق القوائم المنسدلة عند الضغط خارجها أو بعد اختيار أي عنصر (بما فيها القوائم الديناميكية بالأرشيف) */
   document.addEventListener('click', (e) => {
-    if(!e.target.closest('.toolbar-dropdown') && !e.target.closest('.dropdown-menu')){
+    if(e.target.closest('.dropdown-item') || (!e.target.closest('.toolbar-dropdown') && !e.target.closest('.dropdown-menu'))){
       $$('.dropdown-menu').forEach(m => m.hidden = true);
     }
-  });
-  /* إغلاق بعد اختيار عنصر */
-  $$('.dropdown-item').forEach(item => {
-    item.addEventListener('click', () => {
-      $$('.dropdown-menu').forEach(m => m.hidden = true);
-    });
   });
   if($('#exportBackupBtn')) $('#exportBackupBtn').onclick = exportBackup;
   if($('#importBackupBtn')) $('#importBackupBtn').onclick = () => { const inp = $('#importFile'); if(inp) inp.click(); };
@@ -14379,16 +14865,23 @@ function bindEvents(){
       if(gs){ gs.value = ''; renderGlobalSearch(); }
       pushAppHistory('lesson-detail', { lessonId: lessonId });
       currentLessonId = lessonId;
-      const st = state.lessons.find(x=>x.id===lessonId)?.students.find(x=>x.id===id);
+      const targetL = state.lessons.find(x => x.id === lessonId);
+      const st = targetL && (targetL.students || []).find(x => x.id === id);
+      currentLessonSubtab = 'attendance';
       lessonFilterQuery = '';
       groupFilterQuery = '';
       lessonAttFilterQuery = 'all';
-      lessonCurrentPage = 1;
+      if(targetL && tablePageSize > 0){
+        const hiddenSet = new Set(targetL.hiddenStudents || []);
+        const vis = (targetL.students || []).filter(x => !hiddenSet.has(x.id));
+        const stIdx = vis.findIndex(x => x.id === id);
+        lessonCurrentPage = stIdx >= 0 ? (Math.floor(stIdx / tablePageSize) + 1) : 1;
+      } else { lessonCurrentPage = 1; }
       if($('#lessonSearch')) $('#lessonSearch').value = '';
       if($('#clearLessonSearch')) $('#clearLessonSearch').style.display = 'none';
       renderLessonDetail();
       setTimeout(() => {
-        const row = document.querySelector(`tr[data-id="${id}"], tr[data-student-id="${id}"]`)
+        const row = document.querySelector(`tr[data-drag-id="${id}"], tr[data-id="${id}"], tr[data-student-id="${id}"]`)
           || Array.from(document.querySelectorAll('#attendanceTable tr')).find(r => r.textContent.includes(st ? st.name : ''));
         if(row){
           row.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -14410,15 +14903,21 @@ function bindEvents(){
       if(gs){ gs.value = ''; renderGlobalSearch(); }
       pushAppHistory('archive-detail', { archIdx: aIdx });
       currentArchiveIdx = aIdx;
+      currentArchiveSubtab = 'attendance';
       const st = (a.students || archiveStudents(a) || []).find(x => x.id === id);
       archiveFilterQuery = '';
       archiveGroupFilterQuery = '';
-      archiveCurrentPage = 1;
+      archiveAttFilterQuery = 'all';
+      if(tablePageSize > 0){
+        const vis = getArchiveDisplayStudents(a);
+        const stIdx = vis.findIndex(x => x.id === id);
+        archiveCurrentPage = stIdx >= 0 ? (Math.floor(stIdx / tablePageSize) + 1) : 1;
+      } else { archiveCurrentPage = 1; }
       if($('#archiveSearch')) $('#archiveSearch').value = '';
       if($('#clearArchiveSearch')) $('#clearArchiveSearch').style.display = 'none';
       renderArchiveDetail(aIdx);
       setTimeout(() => {
-        const row = document.querySelector(`tr[data-id="${id}"], tr[data-student-id="${id}"]`)
+        const row = document.querySelector(`tr[data-drag-id="${id}"], tr[data-sid="${id}"], tr[data-id="${id}"], tr[data-student-id="${id}"]`)
           || Array.from(document.querySelectorAll('#archiveDetail tr')).find(r => r.textContent.includes(st ? st.name : ''));
         if(row){
           row.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -14481,8 +14980,10 @@ function bindEvents(){
       }
     }
     else if(act === 'wa'){
-      const L = curLesson();
-      const st = L && L.students.find(x => x.id === id);
+      const archAttr = t.dataset.arch;
+      const archIdx = (archAttr !== undefined && archAttr !== '' && !isNaN(parseInt(archAttr, 10))) ? parseInt(archAttr, 10) : (currentArchiveIdx !== null ? currentArchiveIdx : null);
+      const L = (archIdx !== null && state.archive && state.archive[archIdx]) ? state.archive[archIdx] : curLesson();
+      const st = L && (L.students || []).find(x => x.id === id);
       const targetPhone = t.dataset.phone || (st && st.phone);
       if(st && targetPhone) openWhatsApp(targetPhone, '', st.name);
     }
@@ -14778,19 +15279,46 @@ function bindEvents(){
               Object.keys(targetObj.examExclusions).forEach(sid => { delete targetObj.examExclusions[sid][id]; });
             }
             saveState();
-            if(archIdx !== null) renderArchiveDetail(archIdx); else renderLessonDetail();
+            refreshActiveExamsView(targetObj);
             showToastMessage('🗑️ تم حذف الاختبار بنجاح.');
           }
         });
       }
     }
     else if(act === 'exam-note'){
-      const L = curLesson();
+      const archAttr = t.dataset.arch;
+      const archIdx = (archAttr !== undefined && archAttr !== '' && !isNaN(parseInt(archAttr, 10))) ? parseInt(archAttr, 10) : (currentArchiveIdx !== null ? currentArchiveIdx : null);
+      const L = (archIdx !== null && state.archive && state.archive[archIdx]) ? state.archive[archIdx] : curLesson();
       const sid = t.dataset.sid || (t.closest('[data-sid]') && t.closest('[data-sid]').dataset.sid);
       const eid = t.dataset.eid || (t.closest('[data-eid]') && t.closest('[data-eid]').dataset.eid);
-      const st = L && L.students.find(x => x.id === sid);
+      const st = L && (L.students || []).find(x => x.id === sid);
       const ex = L && (L.exams||[]).find(x => x.id === eid);
       if(L && st && ex) openExamNoteModal(st, ex, L);
+    }
+    else if(act === 'arch-add-exam'){
+      const archIdx = parseInt(t.dataset.arch, 10);
+      const a = state.archive && state.archive[archIdx];
+      if(a) addExamModal(a, null, true, archIdx);
+    }
+    else if(act === 'arch-exam-groups'){
+      const archIdx = parseInt(t.dataset.arch, 10);
+      const a = state.archive && state.archive[archIdx];
+      if(a) openExamGroupsModal(a);
+    }
+    else if(act === 'arch-hidden-exam-students'){
+      const archIdx = parseInt(t.dataset.arch, 10);
+      const a = state.archive && state.archive[archIdx];
+      if(a) openHiddenExamStudentsModal(a);
+    }
+    else if(act === 'arch-print-exams'){
+      const archIdx = parseInt(t.dataset.arch, 10);
+      const a = state.archive && state.archive[archIdx];
+      if(a) printExamsReport(a);
+    }
+    else if(act === 'arch-export-exams'){
+      const archIdx = parseInt(t.dataset.arch, 10);
+      const a = state.archive && state.archive[archIdx];
+      if(a) exportExamsCSV(a);
     }
     else if(act === 'set-active-bot'){
       state.settings.activeTgBotId = id;
@@ -14836,6 +15364,10 @@ function bindEvents(){
     }
     else if(act === 'open-archive'){
       const aIdx = parseInt(idx, 10);
+      currentArchiveSubtab = 'attendance';
+      archiveCurrentPage = 1;
+      archExamsCurrentPage = 1;
+      examGroupFilterQuery = '';
       pushAppHistory('archive-detail', { archIdx: aIdx });
       renderArchiveDetail(aIdx);
     }
@@ -14989,6 +15521,15 @@ function bindEvents(){
   document.addEventListener('change', (e) => {
 
     // تغيير عدد صفوف الصفحة أو كتابة رقم مخصص أو القفز لصفحة محددة (v41)
+    const archEgFilter = e.target.closest('[data-act="arch-exam-group-filter"]');
+    if(archEgFilter){
+      examGroupFilterQuery = archEgFilter.value;
+      archExamsCurrentPage = 1;
+      const aIdx = parseInt(archEgFilter.dataset.arch, 10);
+      const a = state.archive && state.archive[aIdx];
+      if(a && $('#archExamsWrap')) $('#archExamsWrap').innerHTML = renderArchExamsTable(a, aIdx, getArchiveDisplayStudents(a));
+      return;
+    }
     const customSizeInput = e.target.closest('.page-size-custom-input');
     if(customSizeInput){
       tablePageSize = Math.max(1, parseInt(customSizeInput.value, 10) || 50);
@@ -14996,8 +15537,13 @@ function bindEvents(){
       archiveCurrentPage = 1;
       examsCurrentPage = 1;
       archExamsCurrentPage = 1;
-      if(currentArchiveIdx !== null && $('#archiveDetail') && $('#archiveDetail').style.display !== 'none'){
-        renderArchiveDetail(currentArchiveIdx);
+      if(currentArchiveIdx !== null && state.archive[currentArchiveIdx] && $('#archiveDetail') && $('#archiveDetail').style.display !== 'none'){
+        const a = state.archive[currentArchiveIdx];
+        if(currentArchiveSubtab === 'exams' && $('#archExamsWrap')) $('#archExamsWrap').innerHTML = renderArchExamsTable(a, currentArchiveIdx, getArchiveDisplayStudents(a));
+        else if($('#archAttendanceWrap')) $('#archAttendanceWrap').innerHTML = archiveTableHTML(a, currentArchiveIdx, effectiveStatuses(a), getArchiveDisplayStudents(a));
+        else renderArchiveDetail(currentArchiveIdx);
+      } else if(currentLessonSubtab === 'exams'){
+        const L = curLesson(); if(L) renderExamsTable(L);
       } else {
         renderLessonDetail();
       }
@@ -15011,8 +15557,13 @@ function bindEvents(){
       archiveCurrentPage = 1;
       examsCurrentPage = 1;
       archExamsCurrentPage = 1;
-      if(currentArchiveIdx !== null && $('#archiveDetail') && $('#archiveDetail').style.display !== 'none'){
-        renderArchiveDetail(currentArchiveIdx);
+      if(currentArchiveIdx !== null && state.archive[currentArchiveIdx] && $('#archiveDetail') && $('#archiveDetail').style.display !== 'none'){
+        const a = state.archive[currentArchiveIdx];
+        if(currentArchiveSubtab === 'exams' && $('#archExamsWrap')) $('#archExamsWrap').innerHTML = renderArchExamsTable(a, currentArchiveIdx, getArchiveDisplayStudents(a));
+        else if($('#archAttendanceWrap')) $('#archAttendanceWrap').innerHTML = archiveTableHTML(a, currentArchiveIdx, effectiveStatuses(a), getArchiveDisplayStudents(a));
+        else renderArchiveDetail(currentArchiveIdx);
+      } else if(currentLessonSubtab === 'exams'){
+        const L = curLesson(); if(L) renderExamsTable(L);
       } else {
         renderLessonDetail();
       }
@@ -15031,10 +15582,20 @@ function bindEvents(){
         if(L) renderExamsTable(L);
       } else if(prefix === 'arch'){
         archiveCurrentPage = pNum;
-        if(currentArchiveIdx !== null) renderArchiveDetail(currentArchiveIdx);
+        if(currentArchiveIdx !== null && state.archive[currentArchiveIdx]){
+          const wrap = $('#archAttendanceWrap');
+          const a = state.archive[currentArchiveIdx];
+          if(wrap) wrap.innerHTML = archiveTableHTML(a, currentArchiveIdx, effectiveStatuses(a), getArchiveDisplayStudents(a));
+          else renderArchiveDetail(currentArchiveIdx);
+        }
       } else if(prefix === 'archExams'){
         archExamsCurrentPage = pNum;
-        if(currentArchiveIdx !== null) renderArchiveDetail(currentArchiveIdx);
+        if(currentArchiveIdx !== null && state.archive[currentArchiveIdx]){
+          const wrap = $('#archExamsWrap');
+          const a = state.archive[currentArchiveIdx];
+          if(wrap) wrap.innerHTML = renderArchExamsTable(a, currentArchiveIdx, getArchiveDisplayStudents(a));
+          else renderArchiveDetail(currentArchiveIdx);
+        }
       }
       return;
     }

@@ -762,29 +762,35 @@ th.col-drop-target-right{border-right:3px solid var(--primary)!important}
 .exam-max-badge{display:block;font-size:9px;color:var(--muted);font-weight:700}
 
 /* إصلاح عرض جدول درجات الاختبارات واستجابته على الموبايل */
-#examsTable{
+#examsTable,
+#archExamsTable{
   min-width:100%;
   width:max-content;
 }
 #examsTable th.sticky-col,
-#examsTable td.sticky-col{
+#examsTable td.sticky-col,
+#archExamsTable th.sticky-col,
+#archExamsTable td.sticky-col{
   width:135px;
   min-width:125px;
   max-width:145px;
   box-shadow:-2px 0 5px rgba(0,0,0,0.06);
 }
-#examsTable .student-cell{
+#examsTable .student-cell,
+#archExamsTable .student-cell{
   min-width:125px;
   max-width:145px;
   padding:6px 8px;
 }
-#examsTable .student-name{
+#examsTable .student-name,
+#archExamsTable .student-name{
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
   max-width:100%;
 }
-#examsTable .st-name-click{
+#examsTable .st-name-click,
+#archExamsTable .st-name-click{
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
@@ -793,17 +799,22 @@ th.col-drop-target-right{border-right:3px solid var(--primary)!important}
   vertical-align:middle;
 }
 #examsTable th:not(.sticky-col),
-#examsTable td:not(.sticky-col){
+#examsTable td:not(.sticky-col),
+#archExamsTable th:not(.sticky-col),
+#archExamsTable td:not(.sticky-col){
   min-width:85px;
   width:90px;
   padding:6px 4px;
 }
 #examsTable th:last-child,
-#examsTable td:last-child{
+#examsTable td:last-child,
+#archExamsTable th:last-child,
+#archExamsTable td:last-child{
   min-width:70px;
   width:75px;
 }
-#examsTable tfoot td.sticky-col{
+#examsTable tfoot td.sticky-col,
+#archExamsTable tfoot td.sticky-col{
   font-size:11px;
   font-weight:800;
   white-space:nowrap;
@@ -813,26 +824,33 @@ th.col-drop-target-right{border-right:3px solid var(--primary)!important}
 
 @media (max-width: 560px){
   #examsTable th.sticky-col,
-  #examsTable td.sticky-col{
+  #examsTable td.sticky-col,
+  #archExamsTable th.sticky-col,
+  #archExamsTable td.sticky-col{
     width:115px;
     min-width:105px;
     max-width:120px;
     font-size:12px;
     padding:6px 4px;
   }
-  #examsTable .student-cell{
+  #examsTable .student-cell,
+  #archExamsTable .student-cell{
     min-width:105px;
     max-width:120px;
   }
-  #examsTable .st-name-click{
+  #examsTable .st-name-click,
+  #archExamsTable .st-name-click{
     max-width:80px;
     font-size:12px;
   }
-  #examsTable .student-num{
+  #examsTable .student-num,
+  #archExamsTable .student-num{
     font-size:11px;
   }
   #examsTable th:not(.sticky-col),
-  #examsTable td:not(.sticky-col){
+  #examsTable td:not(.sticky-col),
+  #archExamsTable th:not(.sticky-col),
+  #archExamsTable td:not(.sticky-col){
     min-width:75px;
     width:80px;
     font-size:11px;
@@ -843,6 +861,34 @@ th.col-drop-target-right{border-right:3px solid var(--primary)!important}
     font-size:11px;
     padding:2px 1px;
   }
+}
+
+.badge-start{
+  display:inline-block;
+  font-size:10px;
+  font-weight:700;
+  background:#e0e7ff;
+  color:#3730a3;
+  border-radius:999px;
+  padding:1px 6px;
+  margin-top:2px;
+}
+.badge-newcomer{
+  display:inline-block;
+  font-size:10px;
+  font-weight:800;
+  background:#fef3c7;
+  color:#92400e;
+  border:1px solid #fde68a;
+  border-radius:999px;
+  padding:1px 6px;
+  margin-top:2px;
+}
+.comp-st-badges{
+  display:flex;
+  flex-wrap:wrap;
+  gap:3px;
+  margin-top:2px;
 }
 
 /* ===== v30: التحديد المتعدد وشريط الإجراءات الجماعية ===== */
