@@ -15,7 +15,7 @@
 | **النوع** | تطبيق ويب PWA، يعمل أوفلاين، موبايل-أول |
 | **اللغة/الاتجاه** | عربي بالكامل، RTL |
 | **التخزين** | localStorage + حفظ تلقائي في ملف (File System Access API) + IndexedDB للحفظ التلقائي |
-| **الإصدار الحالي** | `v54` (ثابت `APP_VERSION` في أول app.js) |
+| **الإصدار الحالي** | `v55` (ثابت `APP_VERSION` في أول app.js) |
 | **المالك / الدعم (ثابت في الكود)** | Ahmed Saber Sayed Hamed — `ADMIN_NAME` / `ADMIN_PHONE = '+20 12 83279337'` |
 | **واتساب الافتراضي في الإعدادات** | `+201038805435` |
 | **التيم اللوني** | أساسي `#2E3A87` (theme-color في manifest)، أزرار أخضر للحضور `#15803d` |
@@ -224,6 +224,9 @@ state = {
 
 ## 10) سجل الإصدارات الكامل (من CHANGELOG)
 
+- **v55:**
+  1. **إصلاح جذري للمزامنة اللحظية (Wi-Fi P2P):** فحص الحالة الحية عبر `isP2PConnected()` و`updateP2PStatusUI()`، والحفاظ على قناة الاتصال وكود العرض النشط عند إعادة فتح نافذة `openP2PLiveSyncModal` بدلاً من إعادة إنشاء `initHostP2P()`، مع زر `#btn_p2p_reset` للاقتران الجديد واختيار الحصة من `#p2p_sync_session` ومؤقت احتياطي `1200ms` لتوليد QR، بالإضافة لمطابقة ذكية بالمعرّف والاسم والهاتف والتاريخ (`_resolveP2PLesson`/`_resolveP2PStudent`/`_resolveP2PSession`/`_resolveP2PStatus`) وتأكيد الاستلام (`BULK_SYNC_ACK`) ومزامنة كافة تعديلات جدول الحضور (`[data-act="status"]`) والملاحظات (`day-note` و`[data-act="note"]`) والتحضير السريع والجماعي (`openBulkAttendanceModal`).
+  2. **توحيد شارة الحفظ التلقائي وإعادة تنسيق الهاتف (`360px - 600px`):** استبدال رموز الإيموجي في `updateAutoSaveStatus` بأيقونات متجهية سادة `appIcon()`، وإخفاء `#archiveHomeHeader` عند فتح تفاصيل أي شهر مؤرشف، وتنسيق التبويبات وشريط `#bulkActionBar` / `#archBulkActionBar` في شبكة `2x2` والفلاتر وتبويبات الإعدادات باستخدام `overflow-x: clip` لضمان ثبات `position: sticky` وانعدام القص أو التزاحم البصري على الهواتف الضيقة (`0px` overflow).
 - **v54:**
   1. **عرض التاريخ اليومي الكامل لبداية الطالب (`D/M/YYYY`) واسم اليوم في الملف والملخص:** تحديث `resolveStudentStartInfo` (عبر `_buildChronoMonthIndex` و`_resolveStartFromIndex`) وإضافة `formatCompactStartDate` و`formatFullStartDateWithDay` و`formatStartBadgeLabel` لعرض `بداية: D/M/YYYY` (مثل `2/5/2026`) تلقائياً من أول حضور فعلي أو تاريخ الالتحاق اليدوي في التقرير الشامل وتصديرات PDF / Excel / HTML وجدول الدرس والأرشيف، مع عرض اسم اليوم (`السبت 2/5/2026`) في `openStudentProfile` و`buildStudentSummaryText`.
   2. **القاعدة الذكية للخانات الفارغة والأداء المجمّع (`buildLessonStartInfoMap`):** استبعاد الخانات الفارغة فقط قبل أول حضور فعلي في أول شهر عند غياب التحديد اليدوي مع الإبقاء التام على احتساب الغياب الصريح وأي خانة فارغة بعد أول حضور غياباً طبيعياً، وحساب تواريخ البداية لجميع الطلاب في تمريرة مجمّعة واحدة داخل `renderLessonDetail` و`archiveTableHTML` و`computeStats` و`exportCSV`.

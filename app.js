@@ -383,8 +383,13 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v54';
+const APP_VERSION = 'v55';
 const CHANGELOG = {
+  v55: [
+    'إصلاح جذري للمزامنة اللحظية (Wi-Fi P2P): الحفاظ التلقائي على الاتصال القائم وكود الربط عند إعادة فتح النافذة دون قطع القناة، ومزامنة كل تعديلات جدول الحضور والملاحظات والتحضير السريع والجماعي فوراً بين الجهازين مع تأكيد الاستلام ودعم اختيار الحصة المرسلة',
+    'تحسين وإعادة تنسيق عرض كل تبويبات وصفحات التطبيق على الهاتف (360px - 600px): توزيع متساوٍ لأزرار التبويبات وشريط التحديد المتعدد 2x2 وفلاتر متناسقة الارتفاع بدون تداخل أو قص أو تزاحم بصري، مع إخفاء مقدمة الأرشيف تلقائياً عند فتح تفاصيل أي شهر',
+    'توحيد شارة الحفظ التلقائي بأيقونات سادة متجهية بدون رموز إيموجي متداخلة'
+  ],
   v54: [
     'عرض تاريخ اليوم الكامل لبداية الطالب أو أول حضور له («بداية: يوم/شهر/سنة» مثل 2/5/2026) بدلاً من الشهر فقط في التقرير الشامل وتصديرات PDF / Excel / HTML وجدول الدرس والأرشيف، مع اسم اليوم الكامل («السبت 2/5/2026») في الملف الشخصي وملخص الواتساب',
     'استنتاج ذكي لليوم الفعلي من السجل عند غياب التحديد اليدوي: البحث عن أول حصة سُجّل فيها حضور فعلي للطالب مع استبعاد الخانات الفارغة السابقة لها في أول شهر، مع استمرار احتساب أي غياب/خانة فارغة بعد البداية غياباً طبيعياً، وبأداء فائق السرعة عبر خريطة مجمّعة' 
@@ -2455,6 +2460,14 @@ function openBulkAttendanceModal(container, session, isArch = false, archIdx = n
       }
     });
     saveState();
+    if(!isArchive && typeof broadcastP2PBulkSession === 'function'){
+      const bulkRecs = {};
+      targetStudents.forEach(st => {
+        const recObj = (container.records && container.records[st.id] && container.records[st.id][session.id]) || { status: '', note: '' };
+        bulkRecs[st.id] = { status: recObj.status || '', note: recObj.note || '', name: st.name || '', phone: st.phone || '' };
+      });
+      broadcastP2PBulkSession(container, session, bulkRecs);
+    }
     if(isArchive){
       const effectiveIdx = (archIdx !== null && archIdx !== undefined) ? archIdx : (currentArchiveIdx !== null ? currentArchiveIdx : state.archive.indexOf(container));
       if(effectiveIdx >= 0) renderArchiveDetail(effectiveIdx);
@@ -2462,7 +2475,7 @@ function openBulkAttendanceModal(container, session, isArch = false, archIdx = n
       renderLessonDetail();
     }
     closeModal();
-    showToastMessage('✅ تم تطبيق الحالة على ' + targetStudents.length + ' طالب.');
+    showToastMessage('تم تطبيق الحالة على ' + targetStudents.length + ' طالب.');
   }
 
   $$('#bulk_btns_wrap button[data-bulk-st]').forEach(btn => {
@@ -5354,9 +5367,11 @@ function sortArchiveChronologically(){
 function renderArchive(){
   const list = $('#archiveList');
   const detail = $('#archiveDetail');
+  const hdr = $('#archiveHomeHeader');
   if(!list) return;
 
   if(currentArchiveIdx === null){
+    if(hdr) hdr.style.display = '';
     list.style.display = '';
     if(detail){
       detail.style.display = 'none';
@@ -5744,8 +5759,10 @@ function renderArchiveDetail(idx){
   const eff = effectiveStatuses(a);
   const groups = (L && L.groups) || a.groups || [];
 
+  const hdr = $('#archiveHomeHeader');
   const list = $('#archiveList');
   const container = $('#archiveDetail');
+  if(hdr) hdr.style.display = 'none';
   if(list) list.style.display = 'none';
   if(container) container.style.display = 'block';
 
@@ -5862,6 +5879,8 @@ function renderArchiveDetail(idx){
     archiveFilterQuery = '';
     archiveGroupFilterQuery = '';
     renderArchive();
+    const hdr = $('#archiveHomeHeader');
+    if(hdr) hdr.style.display = '';
     $('#archiveList').style.display = '';
     $('#archiveDetail').style.display = 'none';
   };
@@ -6030,6 +6049,8 @@ function renderArchiveDetail(idx){
         saveState();
         currentArchiveIdx = null;
         renderArchive();
+        const hdr = $('#archiveHomeHeader');
+        if(hdr) hdr.style.display = '';
         $('#archiveList').style.display = '';
         $('#archiveDetail').style.display = 'none';
         showToastMessage('🗑️ تم حذف الشهر من الأرشيف بنجاح.');
@@ -10222,26 +10243,30 @@ function updateAutoSaveStatus(){
   const en = $('#enableAutoSaveBtn');
   const dis = $('#disableAutoSaveBtn');
   if(!badge && !statusEl) return;
-  let badgeText, badgeCls, html;
+  let badgeIcon, badgeText, badgeCls, html;
   const savedName = localStorage.getItem('autoSaveFileName') || (fileHandle && fileHandle.name) || '';
   if(!autoSaveSupported()){
-    badgeText = '💾 ملف: غير مدعوم';
+    badgeIcon = 'alert';
+    badgeText = 'ملف: غير مدعوم';
     badgeCls = 'as-off';
-    html = '⚠️ الحفظ التلقائي في ملف غير مدعوم في هذا المتصفح (يتطلب Chrome/Edge). لكن الحفظ التلقائي الآمن داخل المتصفح وقاعدة IndexedDB مفعّل دائماً.';
+    html = 'الحفظ التلقائي في ملف غير مدعوم في هذا المتصفح (يتطلب Chrome/Edge). لكن الحفظ التلقائي الآمن داخل المتصفح وقاعدة IndexedDB مفعّل دائماً.';
   } else if(fileHandle && autoSaveReady){
-    badgeText = '💾 حفظ تلقائي: مفعّل' + (savedName ? ' (' + savedName + ')' : '');
+    badgeIcon = 'check-circle';
+    badgeText = 'حفظ تلقائي: مفعّل' + (savedName ? ' (' + savedName + ')' : '');
     badgeCls = 'as-on';
-    html = '✅ الحفظ التلقائي مفعّل - كل تغيير يُحفظ تلقائياً وفورياً في ملف «' + (savedName || 'الحفظ') + '» على جهازك.';
+    html = 'الحفظ التلقائي مفعّل - كل تغيير يُحفظ تلقائياً وفورياً في ملف «' + (savedName || 'الحفظ') + '» على جهازك.';
   } else if(fileHandle && !autoSaveReady){
-    badgeText = '🔗 اضغط لتفعيل الحفظ';
+    badgeIcon = 'refresh';
+    badgeText = 'اضغط لتفعيل الحفظ';
     badgeCls = 'as-off';
     html = 'يوجد ملف حفظ سابق' + (savedName ? ' («' + savedName + '»)' : '') + ' لكن الصلاحية تحتاج إعادة تنشيط. اضغط هنا أو على «تحديث ملف سابق» لتنشيطها وزيادة التعديلات.';
   } else {
-    badgeText = '💾 حفظ تلقائي: غير مفعّل';
+    badgeIcon = 'save';
+    badgeText = 'حفظ تلقائي: غير مفعّل';
     badgeCls = 'as-off';
     html = 'الحفظ التلقائي في ملف غير مفعّل. اضغط لتفعيل الحفظ واختر ملفك السابق أو أنشئ ملفاً جديداً.';
   }
-  if(badge){ badge.textContent = badgeText; badge.className = 'autosave-status ' + badgeCls; }
+  if(badge){ badge.innerHTML = appIcon(badgeIcon, 12) + '<span>' + esc(badgeText) + '</span>'; badge.className = 'autosave-status ' + badgeCls; }
   if(statusEl){ statusEl.textContent = html; }
   if(en) en.style.display = (autoSaveSupported() && !(fileHandle && autoSaveReady)) ? '' : 'none';
   if(dis) dis.style.display = (fileHandle && autoSaveReady) ? '' : 'none';
@@ -13962,6 +13987,7 @@ function openFastAttendanceScanModal(lesson){
         saveState();
         if(typeof updateStatusCellUI === 'function') updateStatusCellUI(st.id, sessId, '');
         if(typeof updateSessionCounterUI === 'function') updateSessionCounterUI(lesson, sessId);
+        if(typeof broadcastP2PRecord === 'function') broadcastP2PRecord(lesson, st, sessId, '', '');
         row.remove();
         showToastMessage('تم إلغاء تسجيل ' + st.name);
       }
@@ -13991,52 +14017,297 @@ function openFastAttendanceScanModal(lesson){
   }
 }
 
-/* ==================== v46: المزامنة اللحظية على نفس الشبكة P2P (Feature #4) ==================== */
+/* ==================== v46 + v55: المزامنة اللحظية على نفس الشبكة P2P (Feature #4) ==================== */
 let p2pPeer = null;
 let p2pDataChannel = null;
 let p2pIsConnected = false;
+
+function isP2PConnected(){
+  return !!(p2pDataChannel && p2pDataChannel.readyState === 'open');
+}
+
+function updateP2PStatusUI(){
+  const connected = isP2PConnected();
+  p2pIsConnected = connected;
+  const pill = $('#p2p_pill');
+  const txt = $('#p2p_pill_text');
+  if(pill) pill.classList.toggle('connected', connected);
+  if(txt) txt.textContent = connected ? 'متصل بجهاز آخر (Wi-Fi حي)' : 'غير متصل (بانتظار الربط)';
+  const btnSend = $('#btn_p2p_send_current_session');
+  if(btnSend){
+    btnSend.classList.toggle('btn-primary', connected);
+    btnSend.classList.toggle('btn-outline', !connected);
+  }
+  const qrLiveBanner = $('#p2p_connected_banner');
+  const hostQrWrap = $('#p2p_host_qr_wrap');
+  const scanClientBtn = $('#btn_host_scan_client');
+  if(qrLiveBanner){
+    qrLiveBanner.style.display = connected ? 'block' : 'none';
+  }
+  if(hostQrWrap){
+    hostQrWrap.style.display = connected ? 'none' : 'flex';
+  }
+  if(scanClientBtn){
+    scanClientBtn.style.display = connected ? 'none' : 'inline-flex';
+  }
+}
+
+function resetP2PConnection(reinitHost){
+  try { if(p2pDataChannel) p2pDataChannel.close(); } catch(e){}
+  try { if(p2pPeer) p2pPeer.close(); } catch(e){}
+  p2pDataChannel = null;
+  p2pPeer = null;
+  p2pIsConnected = false;
+  updateP2PStatusUI();
+  if(reinitHost){
+    initHostP2P();
+  }
+}
+
+function _resolveP2PLesson(pkt){
+  if(!pkt || !Array.isArray(state.lessons)) return null;
+  if(pkt.lessonId){
+    const byId = state.lessons.find(l => l.id === pkt.lessonId);
+    if(byId) return byId;
+  }
+  if(pkt.lessonName){
+    const nName = normalizeForSearch(pkt.lessonName);
+    const sameName = state.lessons.filter(l => normalizeForSearch(l.name) === nName);
+    if(sameName.length){
+      if(pkt.monthNumber && pkt.year){
+        const sameMonth = sameName.find(l => Number(l.monthNumber) === Number(pkt.monthNumber) && Number(l.year) === Number(pkt.year));
+        if(sameMonth) return sameMonth;
+      }
+      return sameName[0];
+    }
+  }
+  const active = (typeof curLesson === 'function') ? curLesson() : null;
+  if(active && pkt.lessonName && normalizeForSearch(active.name) === normalizeForSearch(pkt.lessonName)){
+    return active;
+  }
+  return null;
+}
+
+function _resolveP2PStudent(L, stId, stName, stPhone){
+  if(!L || !Array.isArray(L.students)) return null;
+  if(stId){
+    const byId = L.students.find(s => s.id === stId);
+    if(byId) return byId;
+  }
+  if(stPhone){
+    const normP = normalizePhone(stPhone);
+    if(normP){
+      const byPhone = L.students.find(s => normalizePhone(s.phone) === normP || (Array.isArray(s.extraPhones) && s.extraPhones.some(ep => normalizePhone(ep) === normP)));
+      if(byPhone) return byPhone;
+    }
+  }
+  if(stName){
+    const normN = normalizeForSearch(stName);
+    if(normN){
+      const byName = L.students.find(s => normalizeForSearch(s.name) === normN);
+      if(byName) return byName;
+    }
+  }
+  return null;
+}
+
+function _resolveP2PSession(L, sessId, sessDate, sessLabel){
+  if(!L || !Array.isArray(L.sessions)) return null;
+  if(sessId){
+    const byId = L.sessions.find(s => s.id === sessId);
+    if(byId) return byId;
+  }
+  if(sessDate){
+    const byDate = L.sessions.find(s => s.date === sessDate);
+    if(byDate) return byDate;
+  }
+  if(sessLabel){
+    const nLbl = normalizeForSearch(sessLabel);
+    const byLbl = L.sessions.find(s => normalizeForSearch(s.label) === nLbl);
+    if(byLbl) return byLbl;
+  }
+  return null;
+}
+
+function _resolveP2PStatus(L, rawStatus, statusLabel, statusType){
+  if(!rawStatus) return '';
+  const eff = effectiveStatuses(L);
+  if(eff.some(x => x.id === rawStatus)) return rawStatus;
+  if(statusLabel){
+    const nLbl = normalizeForSearch(statusLabel);
+    const byLbl = eff.find(x => normalizeForSearch(x.label) === nLbl);
+    if(byLbl) return byLbl.id;
+  }
+  if(statusType){
+    const byType = eff.find(x => (x.type || '') === statusType);
+    if(byType) return byType.id;
+  }
+  return rawStatus;
+}
 
 const localBus = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('daftar_local_bus') : null;
 if(localBus){
   localBus.onmessage = (e) => {
     const data = e.data;
-    if(data && data.type === 'ATTENDANCE_RECORD'){
+    if(!data || !data.type) return;
+    if(data.type === 'ATTENDANCE_RECORD'){
       applyRemoteAttendanceRecord(data);
+    } else if(data.type === 'BULK_SESSION_SYNC'){
+      applyBulkRemoteSession(data);
+    } else if(data.type === 'STUDENT_NOTE'){
+      applyRemoteStudentNote(data);
     }
   };
 }
 
-function broadcastP2PRecord(lessonId, studentId, sessionId, status, note = ''){
-  const packet = {
-    type: 'ATTENDANCE_RECORD',
-    lessonId,
-    studentId,
-    sessionId,
-    status,
-    note,
-    time: Date.now()
-  };
+function _sendP2PPacket(packet){
   if(localBus){
     try { localBus.postMessage(packet); } catch(e){}
   }
   if(p2pDataChannel && p2pDataChannel.readyState === 'open'){
-    try { p2pDataChannel.send(JSON.stringify(packet)); } catch(e){}
+    try {
+      p2pDataChannel.send(JSON.stringify(packet));
+      return true;
+    } catch(e){}
   }
+  return false;
+}
+
+function broadcastP2PRecord(lessonOrId, studentOrId, sessionOrId, status, note = '', noteOnly = false){
+  const L = (typeof lessonOrId === 'object' && lessonOrId)
+    ? lessonOrId
+    : (state.lessons || []).find(l => l.id === lessonOrId);
+  const stId = (typeof studentOrId === 'object' && studentOrId) ? studentOrId.id : studentOrId;
+  const stObj = (typeof studentOrId === 'object' && studentOrId)
+    ? studentOrId
+    : (L && Array.isArray(L.students) ? L.students.find(x => x.id === stId) : null);
+  const sessId = (typeof sessionOrId === 'object' && sessionOrId) ? sessionOrId.id : sessionOrId;
+  const sessObj = (typeof sessionOrId === 'object' && sessionOrId)
+    ? sessionOrId
+    : (L && Array.isArray(L.sessions) ? L.sessions.find(x => x.id === sessId) : null);
+  const eff = L ? effectiveStatuses(L) : ((state.settings && state.settings.statuses) || []);
+  const stDef = status ? eff.find(x => x.id === status) : null;
+
+  const packet = {
+    type: 'ATTENDANCE_RECORD',
+    lessonId: L ? L.id : (typeof lessonOrId === 'string' ? lessonOrId : ''),
+    lessonName: L ? L.name : '',
+    monthNumber: L ? L.monthNumber : undefined,
+    year: L ? L.year : undefined,
+    studentId: stId,
+    studentName: stObj ? stObj.name : '',
+    studentPhone: stObj ? (stObj.phone || '') : '',
+    sessionId: sessId,
+    sessionDate: sessObj ? (sessObj.date || '') : '',
+    sessionLabel: sessObj ? (sessObj.label || '') : '',
+    status: status || '',
+    statusLabel: stDef ? stDef.label : '',
+    statusType: stDef ? (stDef.type || '') : '',
+    note: note || '',
+    noteOnly: !!noteOnly,
+    time: Date.now()
+  };
+  _sendP2PPacket(packet);
+}
+
+function broadcastP2PStudentNote(lessonOrId, studentOrId, note){
+  const L = (typeof lessonOrId === 'object' && lessonOrId)
+    ? lessonOrId
+    : (state.lessons || []).find(l => l.id === lessonOrId);
+  const stId = (typeof studentOrId === 'object' && studentOrId) ? studentOrId.id : studentOrId;
+  const stObj = (typeof studentOrId === 'object' && studentOrId)
+    ? studentOrId
+    : (L && Array.isArray(L.students) ? L.students.find(x => x.id === stId) : null);
+  _sendP2PPacket({
+    type: 'STUDENT_NOTE',
+    lessonId: L ? L.id : (typeof lessonOrId === 'string' ? lessonOrId : ''),
+    lessonName: L ? L.name : '',
+    monthNumber: L ? L.monthNumber : undefined,
+    year: L ? L.year : undefined,
+    studentId: stId,
+    studentName: stObj ? stObj.name : '',
+    studentPhone: stObj ? (stObj.phone || '') : '',
+    note: note || '',
+    time: Date.now()
+  });
+}
+
+function broadcastP2PBulkSession(lesson, session, recsMap){
+  if(!lesson || !session || !recsMap) return false;
+  const packet = {
+    type: 'BULK_SESSION_SYNC',
+    lessonId: lesson.id,
+    lessonName: lesson.name || '',
+    monthNumber: lesson.monthNumber,
+    year: lesson.year,
+    sessionId: session.id,
+    sessionDate: session.date || '',
+    sessionLabel: session.label || '',
+    records: recsMap,
+    time: Date.now()
+  };
+  return _sendP2PPacket(packet);
 }
 
 function applyRemoteAttendanceRecord(pkt){
-  if(!pkt || !pkt.lessonId || !pkt.studentId || !pkt.sessionId) return;
-  const L = (state.lessons || []).find(l => l.id === pkt.lessonId);
-  if(!L) return;
+  if(!pkt || !pkt.lessonId || !pkt.studentId || !pkt.sessionId) return false;
+  const L = _resolveP2PLesson(pkt);
+  if(!L) return false;
+  const st = _resolveP2PStudent(L, pkt.studentId, pkt.studentName, pkt.studentPhone);
+  const sess = _resolveP2PSession(L, pkt.sessionId, pkt.sessionDate, pkt.sessionLabel);
+  if(!st || !sess) return false;
+
   if(!L.records) L.records = {};
-  if(!L.records[pkt.studentId]) L.records[pkt.studentId] = {};
-  L.records[pkt.studentId][pkt.sessionId] = {
-    status: pkt.status,
-    note: pkt.note || 'مزامنة لحظية'
+  if(!L.records[st.id]) L.records[st.id] = {};
+  const existing = (L.records[st.id][sess.id] && typeof L.records[st.id][sess.id] === 'object')
+    ? L.records[st.id][sess.id]
+    : { status: (typeof L.records[st.id][sess.id] === 'string' ? L.records[st.id][sess.id] : ''), note: '' };
+
+  const resolvedStatus = pkt.noteOnly
+    ? (existing.status || _resolveP2PStatus(L, pkt.status, pkt.statusLabel, pkt.statusType))
+    : _resolveP2PStatus(L, pkt.status, pkt.statusLabel, pkt.statusType);
+
+  L.records[st.id][sess.id] = {
+    status: resolvedStatus,
+    note: pkt.note !== undefined ? String(pkt.note) : (existing.note || '')
   };
   saveState();
-  if(typeof updateStatusCellUI === 'function') updateStatusCellUI(pkt.studentId, pkt.sessionId, pkt.status);
-  if(typeof updateSessionCounterUI === 'function') updateSessionCounterUI(L, pkt.sessionId);
+
+  if(currentLessonId === L.id){
+    const domSel = document.querySelector('select[data-act="status"][data-sid="' + st.id + '"][data-ssid="' + sess.id + '"]');
+    if(domSel){
+      domSel.value = resolvedStatus;
+      updateStatusCellUI(domSel, effectiveStatuses(L));
+      const noteBtn = document.querySelector('button[data-act="day-note"][data-sid="' + st.id + '"][data-ssid="' + sess.id + '"]');
+      if(noteBtn){
+        const hasN = !!(L.records[st.id][sess.id].note && L.records[st.id][sess.id].note.trim());
+        noteBtn.classList.toggle('has-note', hasN);
+        noteBtn.title = hasN ? L.records[st.id][sess.id].note : 'إضافة ملاحظة لهذا اليوم';
+      }
+      if(typeof updateSessionCounterUI === 'function') updateSessionCounterUI(L, sess.id);
+      if(typeof updateStudentRowIndicatorUI === 'function') updateStudentRowIndicatorUI(st.id, L, false);
+    } else if(typeof renderLessonDetail === 'function'){
+      renderLessonDetail();
+    }
+  }
+  return true;
+}
+
+function applyRemoteStudentNote(pkt){
+  if(!pkt || !pkt.lessonId || !pkt.studentId) return false;
+  const L = _resolveP2PLesson(pkt);
+  if(!L) return false;
+  const st = _resolveP2PStudent(L, pkt.studentId, pkt.studentName, pkt.studentPhone);
+  if(!st) return false;
+  if(!L.records) L.records = {};
+  if(!L.records[st.id]) L.records[st.id] = {};
+  L.records[st.id]['__note__'] = pkt.note || '';
+  saveState();
+  if(currentLessonId === L.id){
+    const inp = document.querySelector('[data-act="note"][data-id="' + st.id + '"]:not([data-arch])');
+    if(inp) inp.value = pkt.note || '';
+  }
+  return true;
 }
 
 
@@ -14095,45 +14366,45 @@ function startInlineP2PScanner(containerEl, onScanned){
   if(btnApply && inpManual){
     btnApply.onclick = () => {
       const val = inpManual.value.trim();
-      if(!val){ alert('يرجى لصق الكود أولاً.'); return; }
-      onTriggerSuccess(val);
+      if(val) onTriggerSuccess(val);
+      else alert('يرجى لصق الكود أولاً.');
     };
   }
 
-  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-    navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: 'environment',
-        width: { ideal: 1280 },
-        height: { ideal: 720 }
-      }
-    }).then(stream => {
-      inlineP2PStream = stream;
-      video.srcObject = stream;
-      video.play();
-
-      let scanning = false;
-      const scanLoop = async () => {
-        if(!inlineP2PStream) return;
-        if(video.readyState === video.HAVE_ENOUGH_DATA && !scanning){
-          scanning = true;
-          try {
-            const raw = await scanFrameForQRCode(video, canvas);
-            if(raw){
-              onTriggerSuccess(raw);
-              return;
-            }
-          }catch(e){}
-          finally {
-            scanning = false;
-          }
+  if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && video && canvas){
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      .then(stream => {
+        if(!containerEl.isConnected) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
         }
-        inlineP2PAnim = requestAnimationFrame(scanLoop);
-      };
-      inlineP2PAnim = requestAnimationFrame(scanLoop);
-    }).catch(err => {
-      alert('تعذر فتح الكاميرا: ' + err.message + '\nيمكنك لصق كود الربط يدوياً في الحقل المخصص.');
-    });
+        inlineP2PStream = stream;
+        video.srcObject = stream;
+        video.play().catch(()=>{});
+        const loop = () => {
+          if(!inlineP2PStream) return;
+          if(video.readyState === video.HAVE_ENOUGH_DATA){
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            if(typeof jsQR === 'function'){
+              const code = jsQR(imgData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+              if(code && code.data){
+                onTriggerSuccess(code.data);
+                return;
+              }
+            }
+          }
+          inlineP2PAnim = requestAnimationFrame(loop);
+        };
+        inlineP2PAnim = requestAnimationFrame(loop);
+      })
+      .catch(err => {
+        const vw = containerEl.querySelector('.fast-scan-video-wrap');
+        if(vw) vw.innerHTML = '<div style="padding:20px;color:#94a3b8;font-size:12px">الكاميرا غير متاحة أو مرفوضة، يمكنك لصق الكود يدوياً بالأسفل</div>';
+      });
   }
 }
 
@@ -14143,23 +14414,37 @@ function openP2PLiveSyncModal(lesson){
     return;
   }
 
+  const connectedNow = isP2PConnected();
+  p2pIsConnected = connectedNow;
+  const sessions = lesson.sessions || [];
+  const today = todayStr();
+  const sessWithRec = [...sessions].reverse().find(s => Object.values(lesson.records || {}).some(r => r && r[s.id] && r[s.id].status));
+  const defaultSess = sessions.find(s => s.date === today) || sessWithRec || sessions[0];
+  const sessionOptionsHTML = sessions.length
+    ? sessions.map(s => '<option value="' + esc(s.id) + '"' + (defaultSess && defaultSess.id === s.id ? ' selected' : '') + '>' + esc(s.label || s.date || 'حصة') + (s.date ? ' (' + esc(s.date) + ')' : '') + '</option>').join('')
+    : '<option value="">لا توجد حصص</option>';
+
   const modalHTML = '<div class="p2p-sync-box">'
-    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'
-    +   '<span class="p2p-status-pill ' + (p2pIsConnected ? 'connected' : '') + '" id="p2p_pill">'
-    +     appIcon('wifi', 13) + ' <span id="p2p_pill_text">' + (p2pIsConnected ? 'متصل بجهاز آخر (Wi-Fi حي)' : 'غير متصل (بانتظار الربط)') + '</span>'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">'
+    +   '<span class="p2p-status-pill ' + (connectedNow ? 'connected' : '') + '" id="p2p_pill">'
+    +     appIcon('wifi', 13) + ' <span id="p2p_pill_text">' + (connectedNow ? 'متصل بجهاز آخر (Wi-Fi حي)' : 'غير متصل (بانتظار الربط)') + '</span>'
     +   '</span>'
+    +   '<button type="button" class="btn btn-outline btn-sm" id="btn_p2p_reset" title="بدء ربط جديد أو قطع الاتصال">' + appIcon('refresh', 12) + ' ربط جديد</button>'
     + '</div>'
     + '<div class="lesson-subtabs" style="margin-bottom:12px">'
     +   '<button type="button" class="subtab-btn active" id="tab_p2p_host">' + appIcon('share-2', 13) + ' الجهاز الرئيسي (المضيف)</button>'
     +   '<button type="button" class="subtab-btn" id="tab_p2p_client">' + appIcon('camera', 13) + ' الجهاز الثاني (المساعد)</button>'
     + '</div>'
     + '<div id="panel_p2p_host">'
-    +   '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">وجّه كاميرا هاتف المساعد لمسح هذا الكود المباشر للربط الفوري على نفس شبكة الواي فاي بدون إنترنت:</p>'
-    +   '<div class="p2p-qr-container" id="p2p_host_qr_wrap">'
-    +     '<div style="font-size:12px;color:var(--muted)">جاري توليد كود الربط...</div>'
+    +   '<div id="p2p_connected_banner" style="display:' + (connectedNow ? 'block' : 'none') + ';background:#ecfdf5;border:1px solid #86efac;color:#166534;border-radius:12px;padding:12px;font-size:12.5px;font-weight:700;margin-bottom:10px">'
+    +     'الجهازان متصلان الآن بنجاح. أي تغيير في الحضور أو الملاحظات ينتقل تلقائياً بين الجهازين، ويمكنك إرسال حصة كاملة من الأسفل.'
+    +   '</div>'
+    +   '<div class="p2p-qr-container" id="p2p_host_qr_wrap" style="display:' + (connectedNow ? 'none' : 'flex') + '">'
+    +     '<div id="p2p_qr_svg" style="display:flex;justify-content:center;align-items:center;min-height:140px"><div style="font-size:12px;color:var(--muted)">جاري توليد كود الربط...</div></div>'
+    +     '<div style="font-size:11.5px;color:var(--muted);margin-top:8px;text-align:center">وجّه كاميرا هاتف المساعد لمسح الكود ثم امسح كود الرد</div>'
     +   '</div>'
     +   '<div style="text-align:center;margin-top:8px">'
-    +     '<button type="button" class="btn btn-outline btn-sm" id="btn_host_scan_client">' + appIcon('camera', 12) + ' مسح كود الرد من هاتف المساعد</button>'
+    +     '<button type="button" class="btn btn-outline btn-sm" id="btn_host_scan_client" style="display:' + (connectedNow ? 'none' : 'inline-flex') + '">' + appIcon('camera', 12) + ' مسح كود الرد من هاتف المساعد</button>'
     +   '</div>'
     +   '<div id="p2p_host_scanner_area" style="display:none;margin-top:10px"></div>'
     + '</div>'
@@ -14174,13 +14459,15 @@ function openP2PLiveSyncModal(lesson){
     +     '<p style="font-size:11.5px;color:var(--muted);text-align:center">امسح هذا الكود بكاميرا هاتف الأستاذ لإتمام الاتصال.</p>'
     +   '</div>'
     + '</div>'
-    + '<div id="p2p_actions_bar" style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;display:flex;justify-content:space-between;align-items:center">'
-    +   '<button type="button" class="btn btn-outline btn-sm" id="btn_p2p_send_current_session">' + appIcon('refresh', 12) + ' إرسال كامل حضور الحصة الحالية</button>'
+    + '<div id="p2p_actions_bar" style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">'
+    +   '<select id="p2p_sync_session" style="flex:1;min-width:140px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:12px;font-weight:700">' + sessionOptionsHTML + '</select>'
+    +   '<button type="button" class="btn ' + (connectedNow ? 'btn-primary' : 'btn-outline') + ' btn-sm" id="btn_p2p_send_current_session">' + appIcon('refresh', 12) + ' إرسال كامل حضور الحصة الحالية</button>'
     +   '<button type="button" class="btn btn-outline btn-sm" id="btn_close_p2p">إغلاق</button>'
     + '</div>'
     + '</div>';
 
   openModal('المزامنة اللحظية (Wi-Fi P2P)', modalHTML);
+  updateP2PStatusUI();
 
   $('#btn_close_p2p').onclick = () => {
     stopInlineP2PScanner($('#p2p_host_scanner_area'));
@@ -14188,9 +14475,18 @@ function openP2PLiveSyncModal(lesson){
     closeModal();
   };
 
+  if($('#btn_p2p_reset')){
+    $('#btn_p2p_reset').onclick = () => {
+      resetP2PConnection(true);
+      showToastMessage('تم إعادة تجهيز كود الربط للاقتران من جديد.');
+    };
+  }
+
   $('#btn_p2p_send_current_session').onclick = () => {
-    const today = todayStr();
-    const curSess = (lesson.sessions || []).find(s => s.date === today) || (lesson.sessions && lesson.sessions[0]);
+    const chosenId = $('#p2p_sync_session') ? $('#p2p_sync_session').value : '';
+    const curSess = (lesson.sessions || []).find(s => s.id === chosenId)
+      || (lesson.sessions || []).find(s => s.date === today)
+      || (lesson.sessions && lesson.sessions[0]);
     if(!curSess){
       alert('لا توجد حصة لإرسالها.');
       return;
@@ -14198,19 +14494,43 @@ function openP2PLiveSyncModal(lesson){
     const recs = {};
     (lesson.students || []).forEach(st => {
       const r = (lesson.records && lesson.records[st.id] && lesson.records[st.id][curSess.id]);
-      if(r && r.status) recs[st.id] = r;
+      if(r){
+        const stCode = typeof r === 'string' ? r : (r.status || '');
+        const stNote = typeof r === 'object' ? (r.note || '') : '';
+        if(stCode || stNote){
+          recs[st.id] = {
+            status: stCode,
+            note: stNote,
+            name: st.name || '',
+            phone: st.phone || ''
+          };
+        }
+      }
     });
     const packet = {
       type: 'BULK_SESSION_SYNC',
       lessonId: lesson.id,
+      lessonName: lesson.name || '',
+      monthNumber: lesson.monthNumber,
+      year: lesson.year,
       sessionId: curSess.id,
-      records: recs
+      sessionDate: curSess.date || '',
+      sessionLabel: curSess.label || '',
+      records: recs,
+      time: Date.now()
     };
-    if(p2pDataChannel && p2pDataChannel.readyState === 'open'){
-      p2pDataChannel.send(JSON.stringify(packet));
-      showToastMessage('تم إرسال حضور الحصة بالكامل للجهاز الآخر.');
+    if(localBus){
+      try { localBus.postMessage(packet); } catch(e){}
+    }
+    if(isP2PConnected()){
+      try {
+        p2pDataChannel.send(JSON.stringify(packet));
+        showToastMessage('تم إرسال كشف «' + (curSess.label || 'الحصة') + '» (' + Object.keys(recs).length + ' سجل) للجهاز الآخر.');
+      } catch(err){
+        alert('فشل إرسال البيانات: ' + err.message);
+      }
     } else {
-      alert('الأجهزة غير متصلة ببعضها حالياً.');
+      alert('الأجهزة غير متصلة ببعضها حالياً. تأكد من إتمام مسح QR وظهور «متصل بجهاز آخر» أولاً.');
     }
   };
 
@@ -14237,7 +14557,7 @@ function openP2PLiveSyncModal(lesson){
         const offerObj = parsed.sdp ? parsed : (parsed.type ? parsed : null);
 
         if(!offerObj || (offerObj.type && offerObj.type !== 'offer' && offerObj.type !== 'DAFTAR_P2P_OFFER')){
-          alert('⚠️ الكود الممسوح ليس كود المضيف (Offer)! يرجى التأكد من مسح كود المضيف الظاهر على شاشة هاتف الأستاذ.');
+          alert('الكود الممسوح ليس كود المضيف (Offer)! يرجى التأكد من مسح كود المضيف الظاهر على شاشة هاتف الأستاذ.');
           return;
         }
 
@@ -14246,36 +14566,62 @@ function openP2PLiveSyncModal(lesson){
           sdp: offerObj.sdp || offerObj
         };
 
-        if(p2pPeer){ try{ p2pPeer.close(); }catch(e){} }
-        p2pPeer = new RTCPeerConnection({ iceServers: [] });
-        p2pPeer.ondatachannel = (e) => {
-          p2pDataChannel = e.channel;
-          setupDataChannelEvents(p2pDataChannel);
-        };
-        p2pPeer.onicecandidate = (e) => {
-          if(!e.candidate && p2pPeer.localDescription){
-            const wrap = $('#p2p_client_qr_wrap');
-            const box = $('#p2p_client_answer_wrap');
-            if(wrap && box){
-              box.style.display = 'block';
-              const answerPacket = {
-                type: 'DAFTAR_P2P_ANSWER',
-                sdp: p2pPeer.localDescription.sdp
-              };
-              const compactSDP = btoa(JSON.stringify(answerPacket));
-              if(typeof qrcodegen !== 'undefined' && qrcodegen.encodeText){
-                const qr = qrcodegen.encodeText(compactSDP, qrcodegen.QrCode.Ecc.LOW);
-                wrap.innerHTML = qr.toSvgString(2);
-              } else {
-                wrap.innerHTML = '<div>' + compactSDP.slice(0, 40) + '...</div>';
-              }
+        try{ if(p2pDataChannel) p2pDataChannel.close(); }catch(e){}
+        try{ if(p2pPeer) p2pPeer.close(); }catch(e){}
+        p2pDataChannel = null;
+        p2pIsConnected = false;
+
+        const clientPeer = new RTCPeerConnection({ iceServers: [] });
+        p2pPeer = clientPeer;
+        let answerRendered = false;
+        const renderClientAnswer = () => {
+          if(answerRendered || p2pPeer !== clientPeer || !clientPeer.localDescription) return;
+          answerRendered = true;
+          const wrap = $('#p2p_client_qr_wrap');
+          const box = $('#p2p_client_answer_wrap');
+          if(wrap && box){
+            box.style.display = 'block';
+            const answerPacket = {
+              type: 'DAFTAR_P2P_ANSWER',
+              sdp: clientPeer.localDescription.sdp
+            };
+            const compactSDP = btoa(JSON.stringify(answerPacket));
+            if(typeof qrcodegen !== 'undefined' && qrcodegen.encodeText){
+              const qr = qrcodegen.encodeText(compactSDP, qrcodegen.QrCode.Ecc.LOW);
+              wrap.innerHTML = qr.toSvgString(2);
+            } else {
+              wrap.innerHTML = '<div>' + esc(compactSDP.slice(0, 40)) + '...</div>';
             }
           }
         };
-        p2pPeer.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: cleanOffer.sdp })).then(() => {
-          return p2pPeer.createAnswer();
+
+        clientPeer.ondatachannel = (e) => {
+          p2pDataChannel = e.channel;
+          setupDataChannelEvents(p2pDataChannel);
+        };
+        clientPeer.onconnectionstatechange = () => {
+          if(clientPeer !== p2pPeer) return;
+          if(clientPeer.connectionState === 'disconnected' || clientPeer.connectionState === 'failed' || clientPeer.connectionState === 'closed'){
+            updateP2PStatusUI();
+          }
+        };
+        clientPeer.oniceconnectionstatechange = () => {
+          if(clientPeer !== p2pPeer) return;
+          if(clientPeer.iceConnectionState === 'failed' || clientPeer.iceConnectionState === 'closed'){
+            updateP2PStatusUI();
+          }
+        };
+        clientPeer.onicecandidate = (e) => {
+          if(!e.candidate && clientPeer.localDescription){
+            renderClientAnswer();
+          }
+        };
+        clientPeer.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: cleanOffer.sdp })).then(() => {
+          return clientPeer.createAnswer();
         }).then(answer => {
-          return p2pPeer.setLocalDescription(answer);
+          return clientPeer.setLocalDescription(answer);
+        }).then(() => {
+          setTimeout(renderClientAnswer, 1200);
         }).catch(err => {
           alert('فشل تهيئة الاتصال على هاتف المساعد: ' + err.message);
         });
@@ -14300,7 +14646,7 @@ function openP2PLiveSyncModal(lesson){
         }
 
         if(answerObj.type === 'offer' || answerObj.type === 'DAFTAR_P2P_OFFER'){
-          alert('⚠️ تم مسح كود المضيف بدلاً من كود الرد! يرجى توجيه الكاميرا إلى كود الرد الظاهر على هاتف المساعد بعد قيامه بمسح كودك.');
+          alert('تم مسح كود المضيف بدلاً من كود الرد! يرجى توجيه الكاميرا إلى كود الرد الظاهر على هاتف المساعد بعد قيامه بمسح كودك.');
           return;
         }
 
@@ -14309,24 +14655,13 @@ function openP2PLiveSyncModal(lesson){
           sdp: answerObj.sdp || answerObj
         };
 
-        if(!p2pPeer){
-          initHostP2P();
-        }
-
-        if(p2pPeer.signalingState !== 'have-local-offer'){
-          // إذا كانت الحالة stable أو مغلقة، نعيد تجهيز الـ Offer أولاً ثم نطبق الـ Answer فوراً
-          p2pPeer.createOffer().then(offer => p2pPeer.setLocalDescription(offer)).then(() => {
-            return p2pPeer.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: cleanAnswer.sdp }));
-          }).then(() => {
-            showToastMessage('✅ تم تثبيت رد المساعد وبدء الاتصال المباشر بنجاح!');
-          }).catch(err => {
-            alert('فشل تثبيت رد المساعد: ' + err.message);
-          });
+        if(!p2pPeer || p2pPeer.signalingState !== 'have-local-offer'){
+          alert('انتهت صلاحية كود المضيف الحالي أو تم إنشاء كود جديد. يرجى مسح كود المضيف الحالي بهاتف المساعد ثم مسح كود الرد الجديد.');
           return;
         }
 
         p2pPeer.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: cleanAnswer.sdp })).then(() => {
-          showToastMessage('✅ تم تسجيل رد المساعد وتثبيت الاتصال المباشر بنجاح!');
+          showToastMessage('تم تثبيت رد المساعد وجاري فتح القناة المباشرة...');
         }).catch(err => {
           alert('فشل تثبيت رد المساعد: ' + err.message);
         });
@@ -14336,8 +14671,13 @@ function openP2PLiveSyncModal(lesson){
     });
   };
 
-
-  initHostP2P();
+  if(isP2PConnected()){
+    updateP2PStatusUI();
+  } else if(p2pPeer && p2pPeer.signalingState === 'have-local-offer' && p2pPeer.localDescription){
+    renderP2POfferQR(p2pPeer.localDescription);
+  } else {
+    initHostP2P();
+  }
 }
 
 
@@ -14418,24 +14758,51 @@ function scanP2PCode(promptText, onScanned){
 function initHostP2P(){
   if(typeof RTCPeerConnection === 'undefined') return;
   try {
-    p2pPeer = new RTCPeerConnection({ iceServers: [] });
-    p2pDataChannel = p2pPeer.createDataChannel('daftar_live_sync');
+    try { if(p2pDataChannel) p2pDataChannel.close(); } catch(e){}
+    try { if(p2pPeer) p2pPeer.close(); } catch(e){}
+    p2pDataChannel = null;
+    p2pIsConnected = false;
+
+    const hostPeer = new RTCPeerConnection({ iceServers: [] });
+    p2pPeer = hostPeer;
+    p2pDataChannel = hostPeer.createDataChannel('daftar_live_sync');
     setupDataChannelEvents(p2pDataChannel);
 
-    p2pPeer.onicecandidate = (e) => {
-      if(!e.candidate && p2pPeer.localDescription){
-        renderP2POfferQR(p2pPeer.localDescription);
+    let qrRendered = false;
+    const renderIfReady = () => {
+      if(qrRendered || p2pPeer !== hostPeer || !hostPeer.localDescription) return;
+      qrRendered = true;
+      renderP2POfferQR(hostPeer.localDescription);
+    };
+
+    hostPeer.onconnectionstatechange = () => {
+      if(hostPeer !== p2pPeer) return;
+      if(hostPeer.connectionState === 'disconnected' || hostPeer.connectionState === 'failed' || hostPeer.connectionState === 'closed'){
+        updateP2PStatusUI();
+      }
+    };
+    hostPeer.oniceconnectionstatechange = () => {
+      if(hostPeer !== p2pPeer) return;
+      if(hostPeer.iceConnectionState === 'failed' || hostPeer.iceConnectionState === 'closed'){
+        updateP2PStatusUI();
+      }
+    };
+    hostPeer.onicecandidate = (e) => {
+      if(!e.candidate && hostPeer.localDescription){
+        renderIfReady();
       }
     };
 
-    p2pPeer.createOffer().then(offer => p2pPeer.setLocalDescription(offer));
+    hostPeer.createOffer().then(offer => hostPeer.setLocalDescription(offer)).then(() => {
+      setTimeout(renderIfReady, 1200);
+    }).catch(err => console.error('initHostP2P offer error:', err));
   } catch(e){
     console.error('initHostP2P error:', e);
   }
 }
 
 function renderP2POfferQR(desc){
-  const wrap = $('#p2p_host_qr_wrap');
+  const wrap = $('#p2p_qr_svg') || $('#p2p_host_qr_wrap');
   if(!wrap) return;
   try {
     const offerPacket = { type: 'DAFTAR_P2P_OFFER', sdp: desc.sdp };
@@ -14444,7 +14811,7 @@ function renderP2POfferQR(desc){
       const qr = qrcodegen.encodeText(compactSDP, qrcodegen.QrCode.Ecc.LOW);
       wrap.innerHTML = qr.toSvgString(2);
     } else {
-      wrap.innerHTML = '<div>' + compactSDP.slice(0, 50) + '...</div>';
+      wrap.innerHTML = '<div>' + esc(compactSDP.slice(0, 50)) + '...</div>';
     }
   } catch(e){
     wrap.innerHTML = '<div style="color:red">فشل توليد كود الـ QR: الحجم كبير</div>';
@@ -14452,48 +14819,93 @@ function renderP2POfferQR(desc){
 }
 
 function setupDataChannelEvents(dc){
+  if(!dc) return;
   dc.onopen = () => {
+    p2pDataChannel = dc;
     p2pIsConnected = true;
-    const pill = $('#p2p_pill');
-    const txt = $('#p2p_pill_text');
-    if(pill) pill.classList.add('connected');
-    if(txt) txt.textContent = 'متصل بجهاز آخر (Wi-Fi حي)';
-    showToastMessage('تم الاتصال المباشر بالجهاز الآخر بنجاح!');
+    updateP2PStatusUI();
+    try { dc.send(JSON.stringify({ type: 'P2P_PING', time: Date.now() })); } catch(e){}
+    showToastMessage('تم الاتصال المباشر بالجهاز الآخر بنجاح.');
   };
   dc.onclose = () => {
-    p2pIsConnected = false;
-    const pill = $('#p2p_pill');
-    const txt = $('#p2p_pill_text');
-    if(pill) pill.classList.remove('connected');
-    if(txt) txt.textContent = 'غير متصل';
+    if(p2pDataChannel === dc){
+      p2pIsConnected = false;
+      updateP2PStatusUI();
+    }
+  };
+  dc.onerror = () => {
+    if(p2pDataChannel === dc){
+      updateP2PStatusUI();
+    }
   };
   dc.onmessage = (e) => {
     try {
       const pkt = JSON.parse(e.data);
-      if(pkt.type === 'ATTENDANCE_RECORD'){
-        applyRemoteAttendanceRecord(pkt);
-        showToastMessage('تم استلام تسجيل حضور من الهاتف الآخر');
+      if(!pkt || !pkt.type) return;
+      if(pkt.type === 'P2P_PING'){
+        try { dc.send(JSON.stringify({ type: 'P2P_PONG', time: Date.now() })); } catch(err){}
+      } else if(pkt.type === 'P2P_PONG'){
+        p2pIsConnected = true;
+        updateP2PStatusUI();
+      } else if(pkt.type === 'ATTENDANCE_RECORD'){
+        if(applyRemoteAttendanceRecord(pkt)){
+          showToastMessage('تمت مزامنة سجل حضور من الجهاز الآخر');
+        }
+      } else if(pkt.type === 'STUDENT_NOTE'){
+        if(applyRemoteStudentNote(pkt)){
+          showToastMessage('تمت مزامنة ملاحظة طالب من الجهاز الآخر');
+        }
       } else if(pkt.type === 'BULK_SESSION_SYNC'){
-        applyBulkRemoteSession(pkt);
-        showToastMessage('تم استلام وتحديث كشف الحصة بالكامل من الهاتف الآخر');
+        const res = applyBulkRemoteSession(pkt);
+        try {
+          dc.send(JSON.stringify({ type: 'BULK_SYNC_ACK', count: res.appliedCount, sessionLabel: pkt.sessionLabel || '' }));
+        } catch(err){}
+        if(res.appliedCount > 0){
+          showToastMessage('تم استلام وتحديث كشف الحصة (' + res.appliedCount + ' سجل) من الهاتف الآخر.');
+        } else {
+          showToastMessage('تم استلام كشف الحصة، لكن لم يُعثر على طلاب/حصة مطابقة في هذا الدرس.');
+        }
+      } else if(pkt.type === 'BULK_SYNC_ACK'){
+        showToastMessage('تأكيد الاستلام: قام الجهاز الآخر بتحديث ' + (pkt.count || 0) + ' سجل بنجاح.');
       }
     } catch(err){}
   };
 }
 
 function applyBulkRemoteSession(pkt){
-  if(!pkt || !pkt.lessonId || !pkt.sessionId || !pkt.records) return;
-  const L = (state.lessons || []).find(l => l.id === pkt.lessonId);
-  if(!L) return;
+  if(!pkt || !pkt.lessonId || !pkt.sessionId || !pkt.records) return { appliedCount: 0 };
+  const L = _resolveP2PLesson(pkt);
+  if(!L) return { appliedCount: 0 };
+  const sess = _resolveP2PSession(L, pkt.sessionId, pkt.sessionDate, pkt.sessionLabel);
+  if(!sess) return { appliedCount: 0 };
+
   if(!L.records) L.records = {};
+  let appliedCount = 0;
   Object.keys(pkt.records).forEach(stId => {
-    if(!L.records[stId]) L.records[stId] = {};
-    L.records[stId][pkt.sessionId] = pkt.records[stId];
+    const entry = pkt.records[stId];
+    if(!entry) return;
+    const isRich = (typeof entry === 'object' && !Array.isArray(entry));
+    const stName = isRich ? (entry.name || '') : '';
+    const stPhone = isRich ? (entry.phone || '') : '';
+    const st = _resolveP2PStudent(L, stId, stName, stPhone);
+    if(!st) return;
+
+    const rawStatus = isRich ? (entry.status || '') : String(entry);
+    const noteVal = isRich ? (entry.note || '') : '';
+    const resolvedStatus = _resolveP2PStatus(L, rawStatus, entry.statusLabel || '', entry.statusType || '');
+
+    if(!L.records[st.id]) L.records[st.id] = {};
+    L.records[st.id][sess.id] = {
+      status: resolvedStatus,
+      note: noteVal
+    };
+    appliedCount++;
   });
   saveState();
   if(typeof renderLessonDetail === 'function' && currentLessonId === L.id){
     renderLessonDetail();
   }
+  return { appliedCount, targetLesson: L, targetSession: sess };
 }
 
 /* ==================== v46: محرك الأداء والتخزين الذكي IndexedDB (Feature #5) ==================== */
@@ -15100,8 +15512,10 @@ function bindEvents(){
       const a = state.archive[aIdx];
       if(!a) return;
       switchTab('archive');
+      const archHdr = $('#archiveHomeHeader');
       const archList = $('#archiveList');
       const archDetail = $('#archiveDetail');
+      if(archHdr) archHdr.style.display = 'none';
       if(archList) archList.style.display = 'none';
       if(archDetail) archDetail.style.display = 'block';
       const gs = $('#globalSearch');
@@ -15330,6 +15744,9 @@ function bindEvents(){
         r.note = ($('#dn_text').value || '').trim();
         container.records[st.id][s.id] = r;
         saveState();
+        if(archIdx === null && typeof broadcastP2PRecord === 'function'){
+          broadcastP2PRecord(container, st, s, r.status || '', r.note || '', true);
+        }
         if(archIdx !== null) renderArchiveDetail(archIdx); else renderLessonDetail();
         closeModal();
         showToastMessage('✅ تم حفظ الملاحظة بنجاح.');
@@ -15343,9 +15760,13 @@ function bindEvents(){
           }
         }
         saveState();
+        if(archIdx === null && typeof broadcastP2PRecord === 'function'){
+          const clearedRec = (container.records[st.id] && container.records[st.id][s.id]) || { status: '', note: '' };
+          broadcastP2PRecord(container, st, s, clearedRec.status || '', '', true);
+        }
         if(archIdx !== null) renderArchiveDetail(archIdx); else renderLessonDetail();
         closeModal();
-        showToastMessage('🗑️ تم مسح الملاحظة.');
+        showToastMessage('تم مسح الملاحظة.');
       };
       $('#dn_cancel').onclick = closeModal;
     }
@@ -15719,7 +16140,13 @@ function bindEvents(){
         }
       }
       clearTimeout(fieldSaveTimer);
-      fieldSaveTimer = setTimeout(() => saveState(), 500);
+      fieldSaveTimer = setTimeout(() => {
+        saveState();
+        if(t.dataset.arch === undefined && typeof broadcastP2PStudentNote === 'function'){
+          const L = curLesson();
+          if(L) broadcastP2PStudentNote(L, sid, t.value);
+        }
+      }, 500);
     }
   });
 
@@ -15841,6 +16268,7 @@ function bindEvents(){
         updateSessionCounterUI(ssid);
         updateStudentRowIndicatorUI(sid, L, false);
         warnIfFutureSession(L, ssid);
+        if(typeof broadcastP2PRecord === 'function') broadcastP2PRecord(L, sid, ssid, st.value, L.records[sid][ssid].note || '');
       }
     }
     else if(e.target.matches('[data-act="status-type"]')){
@@ -15881,6 +16309,7 @@ function bindEvents(){
       if(!L.records[sid]) L.records[sid] = {};
       L.records[sid]['__note__'] = e.target.value;
       saveState();
+      if(typeof broadcastP2PStudentNote === 'function') broadcastP2PStudentNote(L, sid, e.target.value);
     }
     else if(e.target.matches('[data-act="field"]')){
       clearTimeout(fieldSaveTimer);
@@ -16319,11 +16748,13 @@ function handleAppBack(){
   }
 
   // 5. إذا كان المستخدم داخل تفاصيل شهر مؤرشف -> الرجوع لقائمة الأرشيف
+  const archHdr = $('#archiveHomeHeader');
   const archDetail = $('#archiveDetail');
   const archList = $('#archiveList');
   if(archDetail && archDetail.style.display !== 'none' && currentArchiveIdx !== null){
     archDetail.style.display = 'none';
     archDetail.innerHTML = '';
+    if(archHdr) archHdr.style.display = '';
     if(archList) archList.style.display = 'grid';
     currentArchiveIdx = null;
     return true;

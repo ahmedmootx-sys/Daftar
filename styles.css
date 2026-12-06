@@ -1822,9 +1822,11 @@ body.lite-mode .lesson-card {
   justify-content: center;
   margin: 12px 0;
 }
-.p2p-qr-container svg {
+.p2p-qr-container #p2p_qr_svg svg,
+.p2p-qr-container > svg:not(.app-icon) {
   width: 220px;
   height: 220px;
+  max-width: 100%;
   display: block;
 }
 
@@ -2081,13 +2083,126 @@ body.lite-mode .lesson-card {
   }
 }
 
-/* v48: تحسينات العرض على الهاتف ومنع اقتصاص الهوامش */
+/* v48 + v55: تحسينات العرض الشاملة على الهاتف ومنع التزاحم البصري واقتصاص العناصر */
 @media (max-width: 600px) {
+  html, body {
+    overflow-x: clip;
+  }
+  .app-header {
+    position: static;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .brand {
+    padding: 2px 4px;
+    gap: 8px;
+  }
+  .brand-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+  .brand h1 {
+    font-size: 17px;
+  }
+  .brand-tag {
+    font-size: 10.5px;
+  }
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .header-actions .btn-sm {
+    padding: 5px 10px;
+    font-size: 11.5px;
+    min-height: 32px;
+  }
+  .autosave-status {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 10.5px;
+    padding: 3px 8px;
+  }
+  .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 7px 10px;
+    overflow: visible;
+  }
+  .tab {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 6px;
+    font-size: 12.5px;
+    gap: 4px;
+    justify-content: center;
+  }
+  main {
+    padding: 10px;
+  }
+  .detail-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .detail-top > .btn {
+    align-self: flex-start;
+  }
+  .lesson-head h2 {
+    font-size: 17px;
+    margin: 0 0 2px;
+  }
+  .lesson-meta {
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .lesson-subtabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+  }
+  .lesson-subtabs .subtab-btn {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 8px;
+    font-size: 12.5px;
+    justify-content: center;
+  }
+  .toolbar {
+    gap: 6px !important;
+    margin-bottom: 10px !important;
+  }
+  .toolbar .btn {
+    min-width: 0 !important;
+    min-height: 38px;
+    padding: 7px 10px !important;
+    font-size: 12.5px !important;
+    flex: 1 1 calc(50% - 4px);
+    white-space: nowrap;
+  }
+  .toolbar-dropdown {
+    flex: 1 1 calc(50% - 4px);
+    display: flex;
+  }
+  .toolbar-dropdown > .btn {
+    width: 100%;
+    justify-content: center;
+  }
   .detail-filters {
     display: flex !important;
     flex-wrap: wrap !important;
-    gap: 8px !important;
-    align-items: stretch !important;
+    gap: 6px !important;
+    align-items: center !important;
+    margin-bottom: 8px !important;
   }
   .search-input-wrap {
     flex: 1 1 100% !important;
@@ -2097,26 +2212,107 @@ body.lite-mode .lesson-card {
     width: 100% !important;
     min-width: 100% !important;
     max-width: 100% !important;
+    height: 38px !important;
+    font-size: 12.5px !important;
     box-sizing: border-box !important;
   }
   .group-filter,
-  #lessonAttFilterBtn {
+  #lessonAttFilterBtn,
+  #archAttFilter {
     flex: 1 1 calc(50% - 4px) !important;
-    min-width: 130px !important;
+    min-width: 0 !important;
     max-width: none !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 6px 10px !important;
+    font-size: 12px !important;
     box-sizing: border-box !important;
-  }
-  select.group-filter {
-    padding-inline-end: 24px !important;
-    text-overflow: ellipsis !important;
     white-space: nowrap !important;
     overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  select.group-filter {
+    padding-inline-end: 22px !important;
+  }
+  .bulk-action-bar {
+    padding: 10px !important;
+    gap: 8px !important;
+    border-radius: 12px !important;
+    bottom: 6px !important;
+  }
+  .bulk-info {
+    width: 100%;
+    text-align: center;
+    font-size: 12.5px;
+  }
+  .bulk-btns {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px !important;
+  }
+  .bulk-btns .btn {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 36px;
+    padding: 6px 8px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    justify-content: center;
+  }
+  .settings-subtabs {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    overflow: visible !important;
+    padding-bottom: 10px !important;
+    margin-bottom: 12px !important;
+  }
+  .settings-subtabs .subtab-btn {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 6px;
+    font-size: 12px;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .p2p-sync-box .lesson-subtabs {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .p2p-qr-container {
+    padding: 10px;
+  }
+  .p2p-qr-container #p2p_qr_svg svg,
+  .p2p-qr-container > svg:not(.app-icon) {
+    width: 185px;
+    height: 185px;
+  }
+  #p2p_actions_bar {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    align-items: stretch !important;
+  }
+  #p2p_actions_bar .btn,
+  #p2p_actions_bar select {
+    width: 100% !important;
+    min-height: 36px;
+  }
+  .pagination-bar {
+    gap: 6px !important;
+    padding: 8px 10px !important;
+    font-size: 11.5px !important;
   }
   #attendanceTable th.sticky-col,
   #attendanceTable td.sticky-col {
-    min-width: 140px !important;
-    max-width: 160px !important;
-    font-size: 12.5px !important;
+    min-width: 132px !important;
+    max-width: 150px !important;
+    font-size: 12px !important;
   }
   .table-wrap td .empty-state {
     position: sticky !important;
