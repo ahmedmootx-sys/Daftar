@@ -102,7 +102,11 @@ const ICONS = {
   'share-2': '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>',
   'message-circle': '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>',
   'edit-2': '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>',
-  'x-circle': '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>'
+  'x-circle': '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>',
+  'phone-off': '<path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path><line x1="23" y1="1" x2="1" y2="23"></line>',
+  sliders: '<line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>',
+  layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>',
+  'rotate-ccw': '<polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>'
 };
 
 function formatTitleWithIcon(title){
@@ -172,6 +176,12 @@ function formatTitleWithIcon(title){
     if(t.startsWith(item.prefix)){
       return appIcon(item.icon, 18, 'modal-title-icon') + ' <span>' + t.slice(item.prefix.length).trim() + '</span>';
     }
+  }
+  if(t.startsWith('التواصل والمتابعة')){
+    return appIcon('phone', 18, 'modal-title-icon') + ' <span>' + t + '</span>';
+  }
+  if(t.startsWith('إدارة حملات التواصل')){
+    return appIcon('layers', 18, 'modal-title-icon') + ' <span>' + t + '</span>';
   }
   if(/^\p{Extended_Pictographic}/u.test(t)){
     return appIcon('info', 18, 'modal-title-icon') + ' <span>' + t.replace(/^[\p{Extended_Pictographic}\s]+/u, '').trim() + '</span>';
@@ -383,8 +393,13 @@ const REMINDERS = [
   { value: 1440, label: 'قبل يوم' }
 ];
 const REMINDER_PRESETS = [0, 30, 60, 180, 1440];
-const APP_VERSION = 'v55';
+const APP_VERSION = 'v56';
 const CHANGELOG = {
+  v56: [
+    'تطوير نظام «التواصل والمتابعة» بديلاً عن المراسلة الجماعية المخصصة: تواصل هاتفي مباشر ثم تحويل تلقائي للواتساب عند عدم الرد، مع حفظ دائم لحالة كل طالب لاستكمال المتابعة على فترات متباعدة دون فقدان ما أُنجز',
+    'تنظيم المصادر وتقسيم الطلاب حسب نسبة الحضور: عرض درس واحد في كل مرة بنطاق مرن (الشهر الحالي فقط، أو الحالي + المؤرشفة، أو شهور محددة) وتقسيم الطلاب تلقائياً إلى شرائح الحضور (إنقاذ، متابعة، مثالي) مع وضع تركيز خطوة بخطوة',
+    'تحسينات واجهة نظيفة وخالية من التزاحم: إخفاء خيار ولي الأمر تلقائياً لمن لا يملك رقم ولي أمر في ملفه، وإزالة الإيموجي لصالح أيقونات متجهية سادة ومتجاوبة على الهواتف'
+  ],
   v55: [
     'إصلاح جذري للمزامنة اللحظية (Wi-Fi P2P): الحفاظ التلقائي على الاتصال القائم وكود الربط عند إعادة فتح النافذة دون قطع القناة، ومزامنة كل تعديلات جدول الحضور والملاحظات والتحضير السريع والجماعي فوراً بين الجهازين مع تأكيد الاستلام ودعم اختيار الحصة المرسلة',
     'تحسين وإعادة تنسيق عرض كل تبويبات وصفحات التطبيق على الهاتف (360px - 600px): توزيع متساوٍ لأزرار التبويبات وشريط التحديد المتعدد 2x2 وفلاتر متناسقة الارتفاع بدون تداخل أو قص أو تزاحم بصري، مع إخفاء مقدمة الأرشيف تلقائياً عند فتح تفاصيل أي شهر',
@@ -1280,6 +1295,57 @@ function normalizeGroup(g){
     waGroup: g.waGroup || ''
   };
 }
+const OUTREACH_DEFAULT_TEMPLATES = {
+  rescue: 'السلام عليكم ورحمة الله وبركاته،\nنطمئن على الطالب/ة {name} في درس {lesson} (نسبة الحضور {pct}%). نرجو التواصل للاطمئنان ومتابعة الحضور.',
+  watch: 'السلام عليكم ورحمة الله وبركاته،\nنتابع معكم حضور الطالب/ة {name} في درس {lesson} (نسبة الحضور {pct}%). نسعد بانتظامه معنا في الحصص القادمة.',
+  ideal: 'السلام عليكم ورحمة الله وبركاته،\nنشكر الطالب/ة {name} على التزامه المتميز في درس {lesson} (نسبة الحضور {pct}%). بارك الله في جهوده.',
+  all: 'السلام عليكم ورحمة الله وبركاته،\nتحية طيبة بخصوص الطالب/ة {name} في درس {lesson}. نسعد بتواصلكم دائماً.'
+};
+
+function normalizeOutreachLogEntry(raw){
+  const r = (raw && typeof raw === 'object') ? raw : {};
+  const allowedStatuses = ['pending', 'called_answered', 'called_no_answer', 'wa_sent'];
+  const status = allowedStatuses.includes(r.status) ? r.status : 'pending';
+  const method = (r.method === 'phone' || r.method === 'whatsapp') ? r.method : '';
+  return {
+    status,
+    method,
+    phoneUsed: typeof r.phoneUsed === 'string' ? r.phoneUsed : '',
+    note: typeof r.note === 'string' ? r.note : '',
+    updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : ''
+  };
+}
+
+function normalizeOutreachCampaign(c, defaultWaType){
+  const raw = (c && typeof c === 'object') ? c : {};
+  const allowedScopes = ['current', 'all', 'custom'];
+  const scopeMode = allowedScopes.includes(raw.scopeMode) ? raw.scopeMode : 'all';
+  const logsOut = {};
+  if(raw.logs && typeof raw.logs === 'object'){
+    Object.keys(raw.logs).forEach(k => {
+      if(!k) return;
+      const norm = normalizeOutreachLogEntry(raw.logs[k]);
+      if(norm.status !== 'pending' || norm.note || norm.updatedAt || norm.phoneUsed){
+        logsOut[k] = norm;
+      }
+    });
+  }
+  return {
+    id: raw.id || uid('camp'),
+    name: (typeof raw.name === 'string' && raw.name.trim()) ? raw.name.trim() : 'متابعة طلاب الدرس',
+    scopeMode,
+    selectedArchiveKeys: Array.isArray(raw.selectedArchiveKeys) ? raw.selectedArchiveKeys.map(String) : [],
+    includeCurrentInCustom: raw.includeCurrentInCustom !== false,
+    includeArchivedOnly: !!raw.includeArchivedOnly,
+    targetPref: (raw.targetPref === 'student') ? 'student' : 'guardian',
+    waType: (raw.waType === 'business' || raw.waType === 'normal') ? raw.waType : (defaultWaType || 'normal'),
+    template: (typeof raw.template === 'string' && raw.template.trim()) ? raw.template : OUTREACH_DEFAULT_TEMPLATES.all,
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
+    logs: logsOut
+  };
+}
+
 function normalizeState(raw){
   const base = defaultState();
   const fm = nowMonth();
@@ -1388,6 +1454,10 @@ function normalizeState(raw){
         examExclusions: (L.examExclusions && typeof L.examExclusions === 'object') ? L.examExclusions : {},
         hiddenExamStudents: Array.isArray(L.hiddenExamStudents) ? L.hiddenExamStudents : [],
         hiddenStudents: Array.isArray(L.hiddenStudents) ? L.hiddenStudents : [],
+        outreachCampaigns: Array.isArray(L.outreachCampaigns)
+          ? L.outreachCampaigns.map(c => normalizeOutreachCampaign(c, settings.whatsappType))
+          : [],
+        activeOutreachCampaignId: typeof L.activeOutreachCampaignId === 'string' ? L.activeOutreachCampaignId : '',
         lastExportAt: L.lastExportAt || null
       };
     });
@@ -1428,6 +1498,8 @@ function normalizeState(raw){
     if(!L.records || typeof L.records !== 'object') L.records = {};
     if(!Array.isArray(L.hiddenExamStudents)) L.hiddenExamStudents = [];
     if(!Array.isArray(L.hiddenStudents)) L.hiddenStudents = [];
+    if(!Array.isArray(L.outreachCampaigns)) L.outreachCampaigns = [];
+    if(typeof L.activeOutreachCampaignId !== 'string') L.activeOutreachCampaignId = '';
     if(L.sessions.length === 0) fillSessions(L);
   });
 
@@ -1457,6 +1529,10 @@ function normalizeState(raw){
         type: s.type || inferStatusType(s.id, s.label)
       })) : undefined,
       statusLabels: (a.statusLabels && typeof a.statusLabels === 'object') ? a.statusLabels : {},
+      outreachCampaigns: Array.isArray(a.outreachCampaigns)
+        ? a.outreachCampaigns.map(c => normalizeOutreachCampaign(c, settings.whatsappType))
+        : [],
+      activeOutreachCampaignId: typeof a.activeOutreachCampaignId === 'string' ? a.activeOutreachCampaignId : '',
       archivedAt: a.archivedAt || new Date().toISOString()
     }));
   }
@@ -2484,607 +2560,1378 @@ function openBulkAttendanceModal(container, session, isArch = false, archIdx = n
   if($('#bulk_set_clear')) $('#bulk_set_clear').onclick = () => applyStatus(null);
 }
 
-/* ---------- 2. المراسلة التسلسلية الذكية (Sequential WhatsApp) ---------- */
-function openSequentialMessagingModal(initialSource){
-  const sources = [];
-  (state.lessons || []).forEach(l => {
-    const activeStudents = (l.students || []).filter(st => !(l.hiddenStudents || []).includes(st.id));
-    sources.push({
-      id: 'lesson_' + l.id,
-      type: 'lesson',
-      name: l.name,
-      label: '📚 درس: ' + l.name + ' (الشهر الحالي ' + l.monthNumber + '/' + l.year + ')',
-      studentCount: activeStudents.length,
-      raw: { ...l, students: activeStudents }
-    });
-  });
-  (state.archive || []).forEach((a, idx) => {
-    sources.push({
-      id: 'arch_' + idx,
-      type: 'archive',
-      name: a.lessonName,
-      label: '🗄️ أرشيف: ' + a.lessonName + ' (شهر ' + a.monthNumber + '/' + a.year + ')',
-      studentCount: archiveStudents(a).length,
-      raw: a,
-      archIdx: idx
+/* ---------- 2. مركز التواصل والمتابعة (الهاتف + الواتساب + نسب الحضور) ---------- */
+function outreachArchiveKey(a){
+  return String((Number(a.year) || 0)) + '-' + String(Number(a.monthNumber) || 0).padStart(2, '0') + '-' + String(a.id || '');
+}
+
+function getOutreachLessonContexts(){
+  const contexts = [];
+  const activeLessonIds = new Set();
+  (state.lessons || []).forEach(L => {
+    activeLessonIds.add(L.id);
+    const archs = findLessonArchives(L).slice().sort((a, b) =>
+      ((Number(a.year) || 0) - (Number(b.year) || 0)) || ((Number(a.monthNumber) || 0) - (Number(b.monthNumber) || 0))
+    );
+    contexts.push({
+      ctxKey: 'lesson:' + L.id,
+      name: L.name || 'درس',
+      activeLesson: L,
+      archives: archs
     });
   });
 
-  if(sources.length === 0){
-    alert('لا توجد دروس أو شهور مؤرشفة متاحة للمراسلة.');
+  // جمع الدروس المؤرشفة التي لم يعد لها درس نشط حالي
+  const orphanMap = new Map();
+  (state.archive || []).forEach(a => {
+    if(a.lessonId && activeLessonIds.has(a.lessonId)) return;
+    const normName = normalizeForSearch(a.lessonName || a.name || '');
+    const matchActive = contexts.find(c => normalizeForSearch(c.name) === normName);
+    if(matchActive) return;
+    const oKey = a.lessonId || ('name:' + (normName || a.id));
+    if(!orphanMap.has(oKey)){
+      orphanMap.set(oKey, {
+        ctxKey: 'orphan:' + oKey,
+        name: (a.lessonName || a.name || 'درس مؤرشف') + ' (أرشيف)',
+        activeLesson: null,
+        archives: []
+      });
+    }
+    orphanMap.get(oKey).archives.push(a);
+  });
+  orphanMap.forEach(c => {
+    c.archives.sort((a, b) =>
+      ((Number(a.year) || 0) - (Number(b.year) || 0)) || ((Number(a.monthNumber) || 0) - (Number(b.monthNumber) || 0))
+    );
+    contexts.push(c);
+  });
+  return contexts;
+}
+
+function getOutreachHostContainer(ctx){
+  if(!ctx) return null;
+  if(ctx.activeLesson) return ctx.activeLesson;
+  return ctx.archives.length ? ctx.archives[ctx.archives.length - 1] : null;
+}
+
+function ensureOutreachCampaigns(ctx){
+  const host = getOutreachHostContainer(ctx);
+  if(!host) return { list: [], active: null };
+  if(!Array.isArray(host.outreachCampaigns)) host.outreachCampaigns = [];
+  if(host.outreachCampaigns.length === 0){
+    const defCamp = normalizeOutreachCampaign({
+      id: uid('camp'),
+      name: 'متابعة طلاب الدرس',
+      scopeMode: ctx.activeLesson ? 'all' : 'custom',
+      selectedArchiveKeys: ctx.archives.map(outreachArchiveKey),
+      includeCurrentInCustom: !!ctx.activeLesson,
+      includeArchivedOnly: !ctx.activeLesson,
+      targetPref: (ctx.activeLesson && ctx.activeLesson.subscription) ? 'guardian' : 'guardian',
+      waType: (state.settings && state.settings.whatsappType) || 'normal',
+      template: OUTREACH_DEFAULT_TEMPLATES.all
+    }, state.settings && state.settings.whatsappType);
+    host.outreachCampaigns.push(defCamp);
+    host.activeOutreachCampaignId = defCamp.id;
+    saveState();
+  }
+  let active = host.outreachCampaigns.find(c => c.id === host.activeOutreachCampaignId);
+  if(!active){
+    active = host.outreachCampaigns[0];
+    host.activeOutreachCampaignId = active.id;
+    saveState();
+  }
+  return { list: host.outreachCampaigns, active, host };
+}
+
+function getOutreachLogForStudent(campaign, item){
+  if(!campaign || !campaign.logs || !item) return normalizeOutreachLogEntry(null);
+  if(campaign.logs[item.studentKey]) return normalizeOutreachLogEntry(campaign.logs[item.studentKey]);
+  if(Array.isArray(item.allIds)){
+    for(const sid of item.allIds){
+      if(campaign.logs[sid]) return normalizeOutreachLogEntry(campaign.logs[sid]);
+    }
+  }
+  if(item.normName && campaign.logs['name:' + item.normName]){
+    return normalizeOutreachLogEntry(campaign.logs['name:' + item.normName]);
+  }
+  return normalizeOutreachLogEntry(null);
+}
+
+function setOutreachLogForStudent(campaign, item, patch){
+  if(!campaign || !item) return;
+  if(!campaign.logs || typeof campaign.logs !== 'object') campaign.logs = {};
+  const prev = getOutreachLogForStudent(campaign, item);
+  const next = normalizeOutreachLogEntry(Object.assign({}, prev, patch, {
+    updatedAt: new Date().toISOString()
+  }));
+  // إزالة أي مفاتيح قديمة مكررة لنفس الطالب قبل الحفظ تحت المفتاح الموحد
+  if(Array.isArray(item.allIds)){
+    item.allIds.forEach(sid => {
+      if(sid !== item.studentKey && campaign.logs[sid]) delete campaign.logs[sid];
+    });
+  }
+  if(next.status === 'pending' && !next.note){
+    delete campaign.logs[item.studentKey];
+  } else {
+    campaign.logs[item.studentKey] = next;
+  }
+  campaign.updatedAt = new Date().toISOString();
+  saveState();
+}
+
+function resolveStudentOutreachPhones(student, targetPref){
+  if(!student) return { phones: [], hasGuardian: false, primary: null };
+  const rawList = [];
+  if(student.guardianPhone){
+    rawList.push({ number: normalizePhone(student.guardianPhone), role: 'guardian', label: 'ولي الأمر' });
+  }
+  (student.guardianExtraPhones || []).forEach((p, idx) => {
+    const n = normalizePhone(p);
+    if(n) rawList.push({ number: n, role: 'guardian', label: 'ولي الأمر (' + (idx + 2) + ')' });
+  });
+  if(student.phone){
+    rawList.push({ number: normalizePhone(student.phone), role: 'student', label: 'الطالب' });
+  }
+  (student.extraPhones || []).forEach((p, idx) => {
+    const n = normalizePhone(p);
+    if(n) rawList.push({ number: n, role: 'student', label: 'الطالب (' + (idx + 2) + ')' });
+  });
+
+  const seenDigits = new Set();
+  const phones = [];
+  rawList.forEach(entry => {
+    const d = digits(entry.number);
+    if(!d || seenDigits.has(d)) return;
+    seenDigits.add(d);
+    phones.push({
+      number: entry.number,
+      local: localPhone(entry.number),
+      role: entry.role,
+      label: entry.label
+    });
+  });
+
+  const hasGuardian = phones.some(p => p.role === 'guardian');
+  let primary = null;
+  if(phones.length > 0){
+    if(targetPref === 'student'){
+      primary = phones.find(p => p.role === 'student') || phones[0];
+    } else {
+      primary = phones.find(p => p.role === 'guardian') || phones[0];
+    }
+  }
+  return { phones, hasGuardian, primary };
+}
+
+function buildOutreachStudentsDataset(ctx, campaign){
+  if(!ctx || !campaign) return { items: [], tiers: [], groups: [], monthsUsed: [] };
+  const activeL = ctx.activeLesson;
+  const hiddenIds = new Set((activeL && Array.isArray(activeL.hiddenStudents)) ? activeL.hiddenStudents : []);
+
+  const allArchiveObjs = ctx.archives.map(a => ({
+    isArchive: true,
+    key: outreachArchiveKey(a),
+    label: 'أرشيف ' + a.monthNumber + '/' + a.year,
+    monthNumber: a.monthNumber,
+    year: a.year,
+    raw: a,
+    sessions: heldSessions(a.sessions || [], a.records || {}, true),
+    records: a.records || {},
+    students: archiveStudents(a),
+    eff: effectiveStatuses(a)
+  }));
+
+  const curMonthObj = activeL ? {
+    isArchive: false,
+    key: 'current',
+    label: 'الشهر الحالي ' + activeL.monthNumber + '/' + activeL.year,
+    monthNumber: activeL.monthNumber,
+    year: activeL.year,
+    raw: activeL,
+    sessions: heldSessions(activeL.sessions || [], activeL.records || {}, false),
+    records: activeL.records || {},
+    students: (activeL.students || []).filter(st => !hiddenIds.has(st.id)),
+    eff: effectiveStatuses(activeL)
+  } : null;
+
+  let monthsToCalc = [];
+  if(campaign.scopeMode === 'current'){
+    if(curMonthObj) monthsToCalc = [curMonthObj];
+    else if(allArchiveObjs.length) monthsToCalc = [allArchiveObjs[allArchiveObjs.length - 1]];
+  } else if(campaign.scopeMode === 'custom'){
+    const selSet = new Set(campaign.selectedArchiveKeys || []);
+    monthsToCalc = allArchiveObjs.filter(m => selSet.has(m.key));
+    if(curMonthObj && campaign.includeCurrentInCustom !== false){
+      monthsToCalc.push(curMonthObj);
+    }
+  } else {
+    monthsToCalc = allArchiveObjs.slice();
+    if(curMonthObj) monthsToCalc.push(curMonthObj);
+  }
+
+  // توحيد الطلاب (الطلاب الحاليون غير المحجوبين دائماً، مع خيار تضمين طلاب الأرشيف السابقين)
+  const unifiedList = [];
+  const idMap = new Map();
+  const nameMap = new Map();
+
+  function registerUnifiedStudent(st, isCurrentStudent){
+    if(!st) return;
+    if(st.id && hiddenIds.has(st.id)) return;
+    const normName = normalizeForSearch(st.name || '');
+    let u = st.id ? idMap.get(st.id) : null;
+    if(!u && normName) u = nameMap.get(normName);
+    if(!u){
+      u = {
+        studentKey: st.id || ('name:' + (normName || uid('st'))),
+        student: Object.assign({}, st),
+        normName,
+        allIds: new Set(st.id ? [st.id] : []),
+        isCurrent: !!isCurrentStudent
+      };
+      unifiedList.push(u);
+      if(normName) nameMap.set(normName, u);
+    } else {
+      if(st.id){
+        u.allIds.add(st.id);
+        if(isCurrentStudent) u.studentKey = st.id;
+      }
+      if(isCurrentStudent){
+        u.isCurrent = true;
+        const merged = Object.assign({}, u.student, st);
+        if(!merged.phone && u.student.phone) merged.phone = u.student.phone;
+        if(!merged.guardianPhone && u.student.guardianPhone) merged.guardianPhone = u.student.guardianPhone;
+        u.student = merged;
+      } else {
+        if(!u.student.phone && st.phone) u.student.phone = st.phone;
+        if(!u.student.guardianPhone && st.guardianPhone) u.student.guardianPhone = st.guardianPhone;
+        if((!u.student.extraPhones || !u.student.extraPhones.length) && Array.isArray(st.extraPhones)) u.student.extraPhones = st.extraPhones.slice();
+        if((!u.student.guardianExtraPhones || !u.student.guardianExtraPhones.length) && Array.isArray(st.guardianExtraPhones)) u.student.guardianExtraPhones = st.guardianExtraPhones.slice();
+      }
+    }
+    if(st.id) idMap.set(st.id, u);
+  }
+
+  if(curMonthObj){
+    curMonthObj.students.forEach(st => registerUnifiedStudent(st, true));
+  }
+  if(campaign.includeArchivedOnly || !curMonthObj){
+    monthsToCalc.filter(m => m.isArchive).forEach(m => {
+      m.students.forEach(st => registerUnifiedStudent(st, false));
+    });
+  }
+
+  // الفهرس الزمني الكامل للدروس لحساب بداية كل طالب بدقة
+  const fullChronoMonths = allArchiveObjs.map(m => Object.assign({}, m.raw, { isArchive: true, sessions: m.sessions, eff: m.eff }));
+  if(curMonthObj){
+    fullChronoMonths.push(Object.assign({}, curMonthObj.raw, {
+      isArchive: false,
+      sessions: curMonthObj.sessions.length ? curMonthObj.sessions : (curMonthObj.raw.sessions || []),
+      eff: curMonthObj.eff
+    }));
+  }
+  const startInfoMap = buildLessonStartInfoMap(activeL || (ctx.archives[0] || null), unifiedList.map(u => u.student), fullChronoMonths);
+
+  const groups = (activeL && Array.isArray(activeL.groups)) ? activeL.groups
+    : (ctx.archives.length && Array.isArray(ctx.archives[ctx.archives.length - 1].groups) ? ctx.archives[ctx.archives.length - 1].groups : []);
+  const groupNameById = new Map(groups.map(g => [g.id, g.name]));
+  const today = todayStr();
+
+  const indicators = (state.settings && Array.isArray(state.settings.attendanceIndicators) && state.settings.attendanceIndicators.length)
+    ? state.settings.attendanceIndicators.slice().sort((a, b) => a.minPct - b.minPct)
+    : [
+        { id: 'rescue', label: 'إنقاذ', color: '#dc2626', minPct: 0 },
+        { id: 'watch', label: 'متابعة', color: '#b45309', minPct: 50 },
+        { id: 'ideal', label: 'مثالي', color: '#15803d', minPct: 100 }
+      ];
+
+  const items = unifiedList.map(u => {
+    const st = u.student;
+    const startInfo = (st.id ? startInfoMap.get(st.id) : null) || (hasExplicitStudentStart(st) ? parseExplicitStudentStart(st) : null);
+    let done = 0, apol = 0, noans = 0, total = 0;
+    let lastSession = null;
+
+    monthsToCalc.forEach(m => {
+      if(isMonthPreStartForStudent(m.year, m.monthNumber, startInfo)) return;
+      const eff = m.eff;
+      const held = m.sessions.filter(s => isSessionEligibleForStudent(s, startInfo, m.monthNumber, m.year));
+      held.forEach(s => {
+        const rec = getStudentRecordInContainer(m, st, s.id);
+        const stCode = extractRecStatus(rec);
+        const sDate = normalizeComparableDate(s.date);
+        if(!m.isArchive && sDate === today && !stCode) return;
+        total++;
+        lastSession = s;
+        if(stCode){
+          if(isPresentStatus(stCode, eff)) done++;
+          else if(isApologyStatus(stCode, eff)) apol++;
+          else if(isAbsentStatus(stCode, eff)) noans++;
+        }
+      });
+    });
+
+    let pct = null;
+    let tierId = 'no_sessions';
+    let tierLabel = 'بدون حصص';
+    let tierColor = '#64748b';
+    if(total > 0){
+      pct = (done === total) ? 100 : Math.min(99, Math.round((done / total) * 100));
+      const ind = attendanceIndicator(pct, total - done);
+      tierId = ind.id || 'rescue';
+      tierLabel = ind.label || '';
+      tierColor = ind.color || '#64748b';
+    }
+
+    const phoneInfo = resolveStudentOutreachPhones(st, campaign.targetPref);
+    const log = getOutreachLogForStudent(campaign, { studentKey: u.studentKey, normName: u.normName, allIds: Array.from(u.allIds) });
+    const groupName = st.groupId ? (groupNameById.get(st.groupId) || '') : '';
+
+    return {
+      studentKey: u.studentKey,
+      allIds: Array.from(u.allIds),
+      normName: u.normName,
+      student: st,
+      isCurrent: u.isCurrent,
+      done,
+      apol,
+      noans,
+      total,
+      pct,
+      tierId,
+      tierLabel,
+      tierColor,
+      groupId: st.groupId || '',
+      groupName,
+      lastSession,
+      lessonName: ctx.name,
+      phoneInfo,
+      log
+    };
+  });
+
+  // الترتيب: الأقل حضوراً أولاً للمتابعة السريعة ثم الأبجدي
+  items.sort((a, b) => {
+    const pa = (a.pct === null) ? 101 : a.pct;
+    const pb = (b.pct === null) ? 101 : b.pct;
+    if(pa !== pb) return pa - pb;
+    return (a.student.name || '').localeCompare(b.student.name || '', 'ar');
+  });
+
+  const tiers = indicators.map(ind => ({
+    id: ind.id,
+    label: ind.label,
+    color: ind.color,
+    minPct: ind.minPct,
+    count: items.filter(x => x.tierId === ind.id).length
+  }));
+  const noSessCount = items.filter(x => x.tierId === 'no_sessions').length;
+  if(noSessCount > 0){
+    tiers.push({ id: 'no_sessions', label: 'بدون حصص', color: '#64748b', minPct: -1, count: noSessCount });
+  }
+
+  return { items, tiers, groups, monthsUsed: monthsToCalc, allArchiveObjs, hasCurrent: !!curMonthObj };
+}
+
+function formatOutreachTemplate(tmpl, item){
+  const text = String(tmpl || OUTREACH_DEFAULT_TEMPLATES.all);
+  const pctStr = (item.pct !== null && item.pct !== undefined) ? String(item.pct) : '0';
+  const dateStr = (item.lastSession && item.lastSession.dateLabel) || todayStr();
+  return text
+    .replace(/\{name\}/g, () => (item.student && item.student.name) || '')
+    .replace(/\{lesson\}/g, () => item.lessonName || '')
+    .replace(/\{pct\}/g, () => pctStr)
+    .replace(/\{date\}/g, () => dateStr)
+    .replace(/\{group\}/g, () => item.groupName || '');
+}
+
+function formatOutreachTime(iso){
+  if(!iso) return '';
+  try {
+    const d = new Date(iso);
+    if(isNaN(d.getTime())) return '';
+    const now = new Date();
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    const hm = d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
+    if(sameDay) return 'اليوم ' + hm;
+    return d.getDate() + '/' + (d.getMonth() + 1) + ' · ' + hm;
+  } catch(e){ return ''; }
+}
+
+function outreachStatusMeta(status){
+  if(status === 'called_answered'){
+    return { label: 'تم الرد هاتفياً', icon: 'check-circle', cls: 'is-answered', isDone: true };
+  }
+  if(status === 'called_no_answer'){
+    return { label: 'لم يرد هاتفياً', icon: 'phone-off', cls: 'is-no-answer', isDone: false };
+  }
+  if(status === 'wa_sent'){
+    return { label: 'تم التواصل واتساب', icon: 'whatsapp', cls: 'is-wa', isDone: true };
+  }
+  return { label: 'بانتظار التواصل', icon: 'clock', cls: 'is-pending', isDone: false };
+}
+
+function triggerOutreachPhoneDial(phoneNumber){
+  if(!phoneNumber) return;
+  const a = document.createElement('a');
+  a.href = 'tel:' + phoneNumber;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { if(a.parentNode) a.parentNode.removeChild(a); }, 100);
+}
+
+function openOutreachWhatsApp(item, phoneNumber, waType, template, attachedImage){
+  const text = formatOutreachTemplate(template, item);
+  if(attachedImage){
+    copyImageToClipboard(attachedImage).catch(() => {});
+  } else if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).catch(() => {});
+  }
+  const url = waHrefNumber(phoneNumber, text, waType);
+  window.open(url, '_blank', 'noopener');
+}
+
+function openOutreachCenterModal(initialSource){
+  const contexts = getOutreachLessonContexts();
+  if(contexts.length === 0){
+    alert('لا توجد دروس أو شهور مؤرشفة متاحة للتواصل.');
     return;
   }
 
-  let defaultSourceId = sources[0].id;
+  let activeCtxKey = contexts[0].ctxKey;
   if(initialSource){
     if(initialSource.archivedAt || (initialSource.lessonName && initialSource.monthNumber)){
-      const foundIdx = (state.archive || []).indexOf(initialSource);
-      if(foundIdx !== -1) defaultSourceId = 'arch_' + foundIdx;
+      const byId = initialSource.lessonId ? contexts.find(c => c.activeLesson && c.activeLesson.id === initialSource.lessonId) : null;
+      if(byId) activeCtxKey = byId.ctxKey;
       else {
-        const match = sources.find(s => s.type === 'archive' && s.name === initialSource.lessonName && s.raw.monthNumber === initialSource.monthNumber && s.raw.year === initialSource.year);
-        if(match) defaultSourceId = match.id;
+        const normN = normalizeForSearch(initialSource.lessonName || initialSource.name || '');
+        const byName = contexts.find(c => normalizeForSearch(c.name) === normN || c.archives.includes(initialSource));
+        if(byName) activeCtxKey = byName.ctxKey;
       }
     } else if(initialSource.id){
-      const match = sources.find(s => s.type === 'lesson' && s.raw.id === initialSource.id);
-      if(match) defaultSourceId = match.id;
+      const match = contexts.find(c => c.activeLesson && c.activeLesson.id === initialSource.id);
+      if(match) activeCtxKey = match.ctxKey;
     }
   }
 
-  let html = '<div class="form-row" style="margin-bottom:10px">'
-    +   '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:4px">'
-    +     '<label style="font-weight:800;font-size:12.5px;color:var(--text);margin:0">📚 مصادر الطلاب (حدد درساً حالياً و/أو شهوراً مؤرشفة معاً):</label>'
-    +     '<span id="seq_sources_summary" style="font-size:11px;font-weight:700;color:var(--primary);background:var(--primary-light);padding:2px 8px;border-radius:6px">1 مصدر محدد</span>'
-    +   '</div>'
-    +   '<div id="seq_sources_box" style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:6px 8px;max-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:5px">'
-    +     sources.map(s => {
-            const isDef = (s.id === defaultSourceId);
-            return '<label class="seq-source-item">'
-              + '<input type="checkbox" class="seq-source-cb" value="' + s.id + '" ' + (isDef ? 'checked' : '') + '>'
-              + '<span class="seq-source-label">' + esc(s.label) + '</span>'
-              + '<span class="seq-source-count">(' + s.studentCount + ' طالب)</span>'
-              + '</label>';
-          }).join('')
-    +   '</div>'
-    + '</div>'
-    + '<div class="form-row"><label>الجمهور المستهدف:'
-    + '<select id="seq_audience"></select>'
-    + '</label></div>'
-    + '<div id="seq_custom_students_box" style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:12px">'
-    +   '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">'
-    +     '<div style="font-weight:800;font-size:12px;color:var(--primary)">'
-    +       '👥 الطلاب المطلوب إرسال الرسالة لهم:'
-    +       '<span id="seq_selected_count" style="background:var(--primary);color:#fff;border-radius:6px;padding:2px 8px;margin-right:6px;font-size:11px;font-weight:700">0 محدد</span>'
-    +     '</div>'
-    +     '<div style="display:flex;gap:4px;flex-wrap:wrap">'
-    +       '<button type="button" class="btn btn-sm btn-outline" id="seq_btn_sel_all" style="padding:2px 6px;font-size:11px">تحديد الكل</button>'
-    +       '<button type="button" class="btn btn-sm btn-outline" id="seq_btn_desel_all" style="padding:2px 6px;font-size:11px">إلغاء التحديد</button>'
-    +       '<button type="button" class="btn btn-sm btn-outline" id="seq_btn_sel_absent" style="padding:2px 6px;font-size:11px;color:#dc2626;border-color:#fca5a5">الطلاب الغائبون فقط</button>'
-    +       '<button type="button" class="btn btn-sm btn-outline" id="seq_btn_sel_attended" style="padding:2px 6px;font-size:11px;color:#16a34a;border-color:#bbf7d0">الطلاب الحاضرون فقط</button>'
-    +     '</div>'
-    +   '</div>'
-    +   '<div style="margin-bottom:8px">'
-    +     '<input type="text" id="seq_st_search" placeholder="🔍 ابحث بالاسم أو رقم الهاتف..." style="width:100%;padding:6px 10px;font-size:12px;border-radius:6px;border:1px solid var(--border);box-sizing:border-box">'
-    +   '</div>'
-    +   '<div id="seq_students_list" style="max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-left:2px">'
-    +   '</div>'
-    + '</div>'
-    + '<div class="grid2">'
-    +   '<label>إرسال إلى:'
-    +     '<select id="seq_target">'
-    +       '<option value="guardian">ولي الأمر (ثم الطالب إن لم يتوفر)</option>'
-    +       '<option value="student">هاتف الطالب مباشرة</option>'
-    +       '<option value="both">كلاهما (طالب وولي أمر)</option>'
-    +     '</select>'
-    +   '</label>'
-    +   '<label>نوع الواتساب:'
-    +     '<select id="seq_wa_type">'
-    +       '<option value="normal">واتساب عادي</option>'
-    +       '<option value="business">واتساب أعمال</option>'
-    +     '</select>'
-    +   '</label>'
-    + '</div>'
-    + '<div class="form-row"><label>نص قالب الرسالة (المتغيرات: {name}، {lesson}، {date}، {group}):'
-    + '<textarea id="seq_tmpl" rows="4" dir="rtl"></textarea></label></div>'
-    + '<div class="form-row" style="margin-top:8px"><label>🖼️ إرفاق صورة مع الرسالة (اختياري - مثلاً: بوستر امتحان، جدول، تنبيه):'
-    + '<input type="file" id="seq_img_input" accept="image/*" style="margin-top:6px;display:block;width:100%">'
-    + '</label>'
-    + '<div id="seq_img_preview" style="display:none;margin-top:8px;padding:8px 10px;background:var(--bg-card);border:1px dashed var(--border);border-radius:8px;align-items:center;gap:10px">'
-    +   '<img id="seq_img_thumb" src="" style="width:50px;height:50px;object-fit:cover;border-radius:6px;border:1px solid var(--border)">'
-    +   '<div style="flex:1;min-width:0;text-align:right">'
-    +     '<div id="seq_img_name" style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>'
-    +     '<div id="seq_img_size" class="muted" style="font-size:11px"></div>'
-    +   '</div>'
-    +   '<button type="button" class="btn btn-sm btn-outline btn-danger" id="seq_img_remove">' + appIcon('x', 12) + ' إزالة</button>'
-    + '</div>'
-    + '</div>'
-    + '<div class="modal-actions">'
-    +   '<button class="btn btn-whatsapp" id="seq_start">' + appIcon('send', 13) + ' بدء الإرسال المتتابع</button>'
-    +   '<button class="btn btn-outline" id="seq_close">إلغاء</button>'
-    + '</div>';
-
-  openModal('📲 مراسلة جماعية مخصصة', html);
-
-  let attachedImage = null;
-  const imgInput = $('#seq_img_input');
-  const imgPreview = $('#seq_img_preview');
-  const imgThumb = $('#seq_img_thumb');
-  const imgName = $('#seq_img_name');
-  const imgSize = $('#seq_img_size');
-  const imgRemove = $('#seq_img_remove');
-
-  if(imgInput){
-    imgInput.onchange = (e) => {
-      const file = e.target.files && e.target.files[0];
-      if(!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        attachedImage = {
-          file: file,
-          dataUrl: ev.target.result,
-          name: file.name,
-          size: file.size,
-          type: file.type
-        };
-        if(imgThumb) imgThumb.src = attachedImage.dataUrl;
-        if(imgName) imgName.textContent = file.name;
-        if(imgSize) imgSize.textContent = Math.round(file.size / 1024) + ' KB';
-        if(imgPreview) imgPreview.style.display = 'flex';
-      };
-      reader.readAsDataURL(file);
-    };
-  }
-  if(imgRemove){
-    imgRemove.onclick = () => {
-      attachedImage = null;
-      if(imgInput) imgInput.value = '';
-      if(imgPreview) imgPreview.style.display = 'none';
-    };
-  }
-
-  const defaultTemplates = {
-    absent: 'السلام عليكم ورحمة الله وبركاته،\nنحيطكم علماً بغياب الطالب/ة {name} عن حصة {lesson} بتاريخ {date}.\nنرجو الاطمئنان ومتابعة ما فاته.',
-    attended: 'السلام عليكم ورحمة الله وبركاته،\nنشكر الطالب/ة {name} على التزامه وحضوره في حصة {lesson} اليوم {date}. بارك الله في جهوده.',
-    all: 'السلام عليكم ورحمة الله وبركاته،\nنود تذكيركم بموعد حصة {lesson} القادمة للطالب/ة {name}.\nبالتوفيق دائماً إن شاء الله.',
-    custom: 'السلام عليكم ورحمة الله وبركاته،\nتحية طيبة للطالب/ة {name} وولي أمره بخصوص مادة {lesson}.\nبالتوفيق دائماً إن شاء الله.'
+  const ui = {
+    viewMode: 'list',      // 'list' | 'focus'
+    activeTier: 'all',     // 'all' | 'rescue' | 'watch' | 'ideal' | 'no_sessions'
+    statusFilter: 'all',   // 'all' | 'pending_all' | 'called_no_answer' | 'done'
+    groupFilter: 'all',
+    searchQuery: '',
+    visibleLimit: 30,
+    composerOpen: false,
+    campPanelOpen: false,
+    pendingCallKey: null,
+    pendingCallPhone: '',
+    pickingPhone: null,    // { key, action: 'call' | 'wa' }
+    editingKey: null,
+    focusIdx: 0,
+    focusStage: 'idle',    // 'idle' | 'called' | 'no_answer'
+    focusPhone: '',
+    attachedImage: null
   };
 
-  const tmplArea = $('#seq_tmpl');
-  tmplArea.value = defaultTemplates.all;
+  function getActiveCtx(){
+    return contexts.find(c => c.ctxKey === activeCtxKey) || contexts[0];
+  }
 
-  let curCombinedStudents = [];
+  function renderModalContent(){
+    const ctx = getActiveCtx();
+    const { list: campaigns, active: campaign } = ensureOutreachCampaigns(ctx);
+    const dataset = buildOutreachStudentsDataset(ctx, campaign);
+    const allItems = dataset.items;
 
-  function loadSelectedSources(){
-    const checkedBoxes = $$('.seq-source-cb:checked');
-    const checkedSourceIds = checkedBoxes.map(cb => cb.value);
-    const summaryEl = $('#seq_sources_summary');
-    if(summaryEl){
-      summaryEl.textContent = checkedSourceIds.length + ' مصدر محدد';
-    }
+    const doneCount = allItems.filter(it => outreachStatusMeta(it.log.status).isDone).length;
+    const totalCount = allItems.length;
+    const progressPct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
 
-    if(checkedSourceIds.length === 0){
-      curCombinedStudents = [];
-      const audSel = $('#seq_audience');
-      if(audSel) audSel.innerHTML = '<option value="all">لا توجد مصادر محددة</option>';
-      renderStudentList();
-      return;
-    }
+    // فلترة العناصر للعرض
+    const q = normalizeForSearch(ui.searchQuery.trim());
+    const dq = digits(ui.searchQuery.trim());
 
-    const selectedSources = sources.filter(s => checkedSourceIds.includes(s.id));
-    const combined = [];
+    const filtered = allItems.filter(it => {
+      if(ui.activeTier !== 'all' && it.tierId !== ui.activeTier) return false;
+      if(ui.groupFilter === '__none__' && it.groupId) return false;
+      if(ui.groupFilter !== 'all' && ui.groupFilter !== '__none__' && it.groupId !== ui.groupFilter) return false;
 
-    selectedSources.forEach(src => {
-      const raw = src.raw;
-      const isArch = src.type === 'archive';
-      const lessonName = isArch ? raw.lessonName : raw.name;
-      const students = isArch ? archiveStudents(raw) : (raw.students || []);
-      const sessions = raw.sessions || [];
-      const records = raw.records || {};
-      const parentL = isArch ? state.lessons.find(x => x.id === raw.lessonId) : raw;
-      const groups = (parentL && parentL.groups) || [];
-      const past = pastSessions(sessions);
-      const lastSession = past.length ? past[past.length - 1] : (sessions[0] || null);
-      const srcTag = isArch ? ('أرشيف ' + raw.monthNumber + '/' + raw.year) : 'الحالي';
+      const meta = outreachStatusMeta(it.log.status);
+      if(ui.statusFilter === 'pending_all' && meta.isDone) return false;
+      if(ui.statusFilter === 'called_no_answer' && it.log.status !== 'called_no_answer') return false;
+      if(ui.statusFilter === 'done' && !meta.isDone) return false;
 
-      students.forEach(st => {
-        const normName = normalizeForSearch(st.name || '');
-        const p1 = digits(st.phone || '');
-        const p2 = digits(st.guardianPhone || '');
-
-        let existing = combined.find(item => {
-          if(st.id && item.student.id === st.id) return true;
-          if(normName && normalizeForSearch(item.student.name || '') === normName){
-            if(p1 && (digits(item.student.phone || '') === p1 || digits(item.student.guardianPhone || '') === p1)) return true;
-            if(p2 && (digits(item.student.phone || '') === p2 || digits(item.student.guardianPhone || '') === p2)) return true;
-            if(!p1 && !p2) return true;
-          }
-          return false;
-        });
-
-        const rec = (lastSession && records[st.id] && records[st.id][lastSession.id]) || {};
-        const stStatus = rec.status || 'none';
-        const grp = groups.find(g => g.id === st.groupId);
-
-        if(existing){
-          if(!existing.sourceTags.includes(srcTag)){
-            existing.sourceTags.push(srcTag);
-          }
-          if(!existing.student.phone && st.phone) existing.student.phone = st.phone;
-          if(!existing.student.guardianPhone && st.guardianPhone) existing.student.guardianPhone = st.guardianPhone;
-          if(stStatus !== 'none' && existing.status === 'none'){
-            existing.status = stStatus;
-            existing.lastSession = lastSession;
-            existing.lessonName = lessonName;
-          }
-          if(!existing.groupName && grp){
-            existing.groupId = st.groupId;
-            existing.groupName = grp.name;
-          }
-        } else {
-          combined.push({
-            uniqueId: 'comb_' + combined.length + '_' + (st.id || uid('st')),
-            student: Object.assign({}, st),
-            status: stStatus,
-            sourceTags: [srcTag],
-            lastSession: lastSession,
-            lessonName: lessonName,
-            groupId: st.groupId,
-            groupName: grp ? grp.name : ''
-          });
-        }
-      });
-    });
-
-    curCombinedStudents = combined;
-
-    const audSel = $('#seq_audience');
-    let audOpts = '<option value="all" selected>جميع الطلاب المحددين (' + combined.length + ' طالب)</option>'
-      + '<option value="custom">تحديد يدوي مخصص (اختيار فردي)</option>'
-      + '<option value="absent">الطلاب الغائبون فقط</option>'
-      + '<option value="attended">الطلاب الحاضرون فقط</option>';
-
-    const allGroups = [];
-    combined.forEach(c => {
-      if(c.groupName && !allGroups.includes(c.groupName)){
-        allGroups.push(c.groupName);
+      if(q || dq){
+        const nameHit = it.normName.includes(q);
+        const phoneHit = dq && it.phoneInfo.phones.some(p => digits(p.number).includes(dq));
+        if(!nameHit && !phoneHit) return false;
       }
-    });
-    allGroups.forEach(gName => {
-      audOpts += '<option value="grp_' + esc(gName) + '">مجموعة: ' + esc(gName) + '</option>';
+      return true;
     });
 
-    audSel.innerHTML = audOpts;
-    audSel.value = 'all';
-    tmplArea.value = defaultTemplates.all;
+    // صفوف الدروس والحملات
+    const lessonOpts = contexts.map(c =>
+      '<option value="' + esc(c.ctxKey) + '"' + (c.ctxKey === ctx.ctxKey ? ' selected' : '') + '>' + esc(c.name) + '</option>'
+    ).join('');
+    const campOpts = campaigns.map(c =>
+      '<option value="' + esc(c.id) + '"' + (c.id === campaign.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'
+    ).join('');
 
-    renderStudentList();
-  }
-
-  function renderStudentList(){
-    const listEl = $('#seq_students_list');
-    if(!listEl) return;
-
-    if(curCombinedStudents.length === 0){
-      listEl.innerHTML = '<p class="muted" style="font-size:12px;text-align:center;margin:10px 0">يرجى تحديد مصدر واحد على الأقل من القائمة أعلاه لعرض الطلاب.</p>';
-      updateCountBadge();
-      return;
-    }
-
-    const aud = $('#seq_audience').value;
-
-    let itemsHTML = '';
-    curCombinedStudents.forEach(item => {
-      const st = item.student;
-      const stStatus = item.status;
-      let statusBadge = '';
-      if(stStatus === 'st_done') statusBadge = '<span style="font-size:10px;background:#dcfce7;color:#166534;padding:1px 5px;border-radius:4px;font-weight:700">حاضر</span>';
-      else if(stStatus === 'st_noanswer') statusBadge = '<span style="font-size:10px;background:#fee2e2;color:#991b1b;padding:1px 5px;border-radius:4px;font-weight:700">غائب</span>';
-      else if(stStatus === 'st_apology') statusBadge = '<span style="font-size:10px;background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:4px;font-weight:700">اعتذار</span>';
-      else statusBadge = '<span style="font-size:10px;background:#f1f5f9;color:#475569;padding:1px 5px;border-radius:4px">لم يسجل</span>';
-
-      const groupBadge = item.groupName ? '<span style="font-size:10px;background:#e0e7ff;color:#3730a3;padding:1px 5px;border-radius:4px;margin-right:4px">' + esc(item.groupName) + '</span>' : '';
-
-      let sourceBadge = '';
-      if(item.sourceTags.length === 1){
-        const isCur = item.sourceTags[0] === 'الحالي';
-        sourceBadge = '<span style="font-size:9.5px;background:' + (isCur ? '#e0f2fe;color:#0369a1' : '#fef3c7;color:#92400e') + ';padding:1px 5px;border-radius:4px;margin-right:4px;font-weight:700">' + esc(item.sourceTags[0]) + '</span>';
-      } else {
-        sourceBadge = '<span style="font-size:9.5px;background:#dcfce7;color:#15803d;padding:1px 5px;border-radius:4px;margin-right:4px;font-weight:700" title="' + esc(item.sourceTags.join(' + ')) + '">مشترك (' + item.sourceTags.length + ')</span>';
-      }
-
-      let checked = false;
-      if(aud === 'all') checked = true;
-      else if(aud === 'absent') checked = (stStatus === 'st_noanswer');
-      else if(aud === 'attended') checked = (stStatus === 'st_done');
-      else if(aud.startsWith('grp_')) checked = (item.groupName === aud.replace('grp_', ''));
-      else if(aud === 'custom') checked = true;
-
-      const ph = st.phone || st.guardianPhone || '';
-
-      itemsHTML += '<label class="seq-st-item" data-name="' + normalizeForSearch(st.name) + '" data-phone="' + digits(ph) + '">'
-        + '<input type="checkbox" class="seq-st-cb" value="' + item.uniqueId + '" data-status="' + stStatus + '" ' + (checked ? 'checked' : '') + '>'
-        + '<div class="seq-st-info">'
-        +   '<div class="seq-st-top">'
-        +     '<span class="seq-st-name">' + esc(st.name) + '</span>'
-        +     statusBadge
-        +   '</div>'
-        +   '<div class="seq-st-bottom">'
-        +     '<div class="seq-st-badges">'
-        +       sourceBadge
-        +       groupBadge
-        +     '</div>'
-        +     '<span class="seq-st-phone">' + esc(localPhone(ph)) + '</span>'
-        +   '</div>'
+    // لوح إدارة الحملات المصغّر (عند فتحه)
+    let campPanelHTML = '';
+    if(ui.campPanelOpen){
+      campPanelHTML = '<div class="outreach-subpanel" id="oc_camp_panel">'
+        + '<div class="outreach-subpanel-head">'
+        +   '<span class="outreach-subpanel-title">' + appIcon('layers', 14) + ' إدارة حملات التواصل لهذا الدرس</span>'
+        +   '<button type="button" class="btn btn-outline btn-sm" id="oc_camp_panel_close" aria-label="إغلاق لوح الحملات">' + appIcon('x', 13) + '</button>'
         + '</div>'
-        + '</label>';
-    });
-
-    listEl.innerHTML = itemsHTML;
-
-    $$('.seq-st-cb').forEach(cb => {
-      cb.onchange = updateCountBadge;
-    });
-
-    updateCountBadge();
-  }
-
-  function updateCountBadge(){
-    const total = $$('.seq-st-cb').length;
-    const checked = $$('.seq-st-cb:checked').length;
-    const badge = $('#seq_selected_count');
-    if(badge){
-      badge.textContent = checked + ' من ' + total + ' طالب';
-    }
-  }
-
-  $$('.seq-source-cb').forEach(cb => {
-    cb.onchange = () => {
-      const checkedBoxes = $$('.seq-source-cb:checked');
-      if(checkedBoxes.length === 0){
-        cb.checked = true;
-        alert('يجب تحديد مصدر واحد على الأقل للمراسلة.');
-        return;
-      }
-      loadSelectedSources();
-    };
-  });
-
-  $('#seq_audience').onchange = (e) => {
-    const aud = e.target.value;
-    if(defaultTemplates[aud]) tmplArea.value = defaultTemplates[aud];
-    else if(aud.startsWith('grp_')) tmplArea.value = defaultTemplates.all;
-
-    $$('.seq-st-cb').forEach(cb => {
-      const uidVal = cb.value;
-      const item = curCombinedStudents.find(x => x.uniqueId === uidVal);
-      const stStatus = item ? item.status : 'none';
-
-      if(aud === 'all') cb.checked = true;
-      else if(aud === 'absent') cb.checked = (stStatus === 'st_noanswer');
-      else if(aud === 'attended') cb.checked = (stStatus === 'st_done');
-      else if(aud.startsWith('grp_')) cb.checked = (item && item.groupName === aud.replace('grp_', ''));
-      else if(aud === 'custom') cb.checked = true;
-    });
-
-    updateCountBadge();
-  };
-
-  if($('#seq_btn_sel_all')){
-    $('#seq_btn_sel_all').onclick = () => {
-      $$('.seq-st-cb').forEach(cb => { cb.checked = true; });
-      $('#seq_audience').value = 'custom';
-      updateCountBadge();
-    };
-  }
-  if($('#seq_btn_desel_all')){
-    $('#seq_btn_desel_all').onclick = () => {
-      $$('.seq-st-cb').forEach(cb => { cb.checked = false; });
-      $('#seq_audience').value = 'custom';
-      updateCountBadge();
-    };
-  }
-  if($('#seq_btn_sel_absent')){
-    $('#seq_btn_sel_absent').onclick = () => {
-      $$('.seq-st-cb').forEach(cb => {
-        cb.checked = (cb.dataset.status === 'st_noanswer');
-      });
-      $('#seq_audience').value = 'custom';
-      updateCountBadge();
-    };
-  }
-  if($('#seq_btn_sel_attended')){
-    $('#seq_btn_sel_attended').onclick = () => {
-      $$('.seq-st-cb').forEach(cb => {
-        cb.checked = (cb.dataset.status === 'st_done');
-      });
-      $('#seq_audience').value = 'custom';
-      updateCountBadge();
-    };
-  }
-
-  if($('#seq_st_search')){
-    $('#seq_st_search').oninput = (e) => {
-      const q = normalizeForSearch(e.target.value.trim());
-      const digitsQ = digits(e.target.value.trim());
-      $$('.seq-st-item').forEach(item => {
-        const nameMatch = item.dataset.name && item.dataset.name.includes(q);
-        const phoneMatch = digitsQ && item.dataset.phone && item.dataset.phone.includes(digitsQ);
-        item.style.display = (!q || nameMatch || phoneMatch) ? 'flex' : 'none';
-      });
-    };
-  }
-
-  $('#seq_close').onclick = closeModal;
-
-  $('#seq_start').onclick = () => {
-    if(curCombinedStudents.length === 0){
-      alert('لا توجد مصادر أو طلاب محددين للمراسلة.');
-      return;
-    }
-    const tgt = $('#seq_target').value;
-    const waType = $('#seq_wa_type').value;
-    const tmpl = tmplArea.value.trim();
-    if(!tmpl){ alert('يرجى كتابة نص الرسالة.'); return; }
-
-    const checkedUids = $$('.seq-st-cb:checked').map(cb => cb.value);
-    if(checkedUids.length === 0){
-      alert('يرجى تحديد طالب واحد على الأقل للمراسلة من القائمة.');
-      return;
-    }
-
-    const selectedItems = curCombinedStudents.filter(item => checkedUids.includes(item.uniqueId));
-
-    let queue = [];
-    selectedItems.forEach(item => {
-      const st = item.student;
-      const text = tmpl
-        .replace(/\{name\}/g, st.name)
-        .replace(/\{lesson\}/g, item.lessonName)
-        .replace(/\{date\}/g, (item.lastSession && item.lastSession.dateLabel) || todayStr())
-        .replace(/\{group\}/g, item.groupName || '');
-
-      if(tgt === 'guardian'){
-        const ph = st.guardianPhone || st.phone;
-        if(ph) queue.push({ student: st, phone: ph, targetLabel: st.name + ' (ولي الأمر)', text });
-      } else if(tgt === 'student'){
-        if(st.phone) queue.push({ student: st, phone: st.phone, targetLabel: st.name, text });
-      } else if(tgt === 'both'){
-        if(st.guardianPhone) queue.push({ student: st, phone: st.guardianPhone, targetLabel: st.name + ' (ولي الأمر)', text });
-        if(st.phone && st.phone !== st.guardianPhone) queue.push({ student: st, phone: st.phone, targetLabel: st.name + ' (الطالب)', text });
-      }
-    });
-
-    if(queue.length === 0){
-      alert('لم يتم العثور على أرقام هواتف مسجلة للطلاب المحددين.');
-      return;
-    }
-
-    startSequentialQueue(queue, waType, attachedImage);
-  };
-
-  loadSelectedSources();
-}
-
-function startSequentialQueue(queue, waType, attachedImage){
-  let currIdx = 0;
-
-  function renderStep(){
-    if(currIdx >= queue.length){
-      openModal('🎉 اكتملت المراسلة',
-        '<div class="seq-box">'
-        + '<div style="font-size:48px;margin-bottom:10px">✅</div>'
-        + '<h3>تم الانتهاء من إرسال كافة الرسائل بنجاح!</h3>'
-        + '<p class="muted" style="margin-top:6px">تم المرور على ' + queue.length + ' رقم هاتف.</p>'
-        + '<div class="modal-actions" style="justify-content:center;margin-top:16px"><button class="btn btn-primary" id="seq_finish">إغلاق</button></div>'
-        + '</div>');
-      $('#seq_finish').onclick = closeModal;
-      return;
-    }
-
-    const item = queue[currIdx];
-    const pct = Math.round(((currIdx + 1) / queue.length) * 100);
-
-    let imageCardHTML = '';
-    if(attachedImage){
-      imageCardHTML = '<div class="seq-img-card" style="margin-top:10px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;display:flex;align-items:center;gap:10px;text-align:right">'
-        + '<img src="' + attachedImage.dataUrl + '" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #94a3b8;cursor:pointer" id="seq_step_img_thumb" title="انقر لمعاينة الصورة">'
-        + '<div style="flex:1;min-width:0">'
-        +   '<div style="font-size:12px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🖼️ ' + esc(attachedImage.name) + '</div>'
-        +   '<div style="font-size:11px;color:#64748b;margin-top:2px">جاهزة للمشاركة أو اللصق في شات الطالب</div>'
+        + '<div class="outreach-camp-actions">'
+        +   '<button type="button" class="btn btn-primary btn-sm" id="oc_camp_new">' + appIcon('plus', 13) + ' حملة جديدة</button>'
+        +   '<button type="button" class="btn btn-outline btn-sm" id="oc_camp_rename">' + appIcon('edit', 13) + ' إعادة تسمية</button>'
+        +   '<button type="button" class="btn btn-outline btn-sm" id="oc_camp_reset">' + appIcon('rotate-ccw', 13) + ' تصفير الحملة</button>'
+        +   (campaigns.length > 1 ? '<button type="button" class="btn btn-danger btn-sm" id="oc_camp_delete">' + appIcon('trash', 13) + ' حذف الحملة</button>' : '')
         + '</div>'
-        + '<div style="display:flex;gap:4px">'
-        +   '<button class="btn btn-outline btn-sm" id="seq_copy_img_btn" style="font-size:11px;padding:3px 8px" title="نسخ الصورة للحافظة">' + appIcon('copy', 12) + ' نسخ الصورة</button>'
-        + '</div>'
-        + '</div>'
-        + '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:6px 10px;margin-top:8px;font-size:11px;color:#166534;line-height:1.4">'
-        +   '💡 <b>طريقة إرسال الصورة:</b> عند فتح المحادثة، اضغط مباشرة على <b>لصق (Ctrl+V)</b> لإرفاق الصورة فوراً مع النص، أو استخدم زر المشاركة المباشرة للهواتف.'
         + '</div>';
     }
 
-    const canNativeShare = !!(attachedImage && navigator.share && navigator.canShare && navigator.canShare({ files: [attachedImage.file] }));
+    // محدد شهور مخصصة عند اختيار "شهور محددة"
+    let customMonthsHTML = '';
+    if(campaign.scopeMode === 'custom'){
+      const selKeys = new Set(campaign.selectedArchiveKeys || []);
+      customMonthsHTML = '<div class="outreach-custom-months">'
+        + (dataset.hasCurrent
+            ? '<label class="outreach-month-chip' + (campaign.includeCurrentInCustom !== false ? ' is-selected' : '') + '">'
+              + '<input type="checkbox" id="oc_custom_cur"' + (campaign.includeCurrentInCustom !== false ? ' checked' : '') + '>'
+              + '<span>الشهر الحالي</span></label>'
+            : '')
+        + dataset.allArchiveObjs.map(m => {
+            const chk = selKeys.has(m.key);
+            return '<label class="outreach-month-chip' + (chk ? ' is-selected' : '') + '">'
+              + '<input type="checkbox" class="oc-custom-arch-cb" value="' + esc(m.key) + '"' + (chk ? ' checked' : '') + '>'
+              + '<span>' + esc(m.monthNumber + '/' + m.year) + '</span></label>';
+          }).join('')
+        + '</div>';
+    }
 
-    const html = '<div class="seq-box">'
-      + '<div style="font-size:13px;font-weight:800;color:var(--primary);display:flex;justify-content:space-between">'
-      +   '<span>الرسالة رقم ' + (currIdx + 1) + ' من ' + queue.length + '</span>'
-      +   '<span>' + pct + '%</span>'
-      + '</div>'
-      + '<div class="seq-progress-wrap"><div class="seq-progress-bar" style="width:' + pct + '%"></div></div>'
-      + '<div class="seq-card">'
-      +   '<div class="seq-name">' + esc(item.targetLabel) + '</div>'
-      +   '<div class="seq-phone">📱 ' + esc(localPhone(item.phone)) + '</div>'
-      +   '<div class="seq-preview">' + esc(item.text) + '</div>'
-      +   imageCardHTML
-      + '</div>'
-      + '<div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">'
-      +   '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-      +     (currIdx > 0 ? '<button class="btn btn-outline btn-sm" id="seq_prev">' + appIcon('arrow-right', 12) + ' السابق</button>' : '')
-      +     '<button class="btn btn-outline btn-sm" id="seq_skip">' + appIcon('arrow-left', 12) + ' تخطي</button>'
-      +     '<button class="btn btn-outline btn-sm" id="seq_copy_text">' + appIcon('copy', 12) + ' نسخ النص</button>'
-      +     (canNativeShare ? '<button class="btn btn-whatsapp btn-sm" id="seq_native_share">' + appIcon('share-2', 12) + ' مشاركة الصورة والنص</button>' : '')
-      +   '</div>'
-      +   '<div style="display:flex;gap:6px">'
-      +     '<button class="btn btn-whatsapp" id="seq_send_next">' + appIcon('send', 13) + ' إرسال لواتساب والتالي</button>'
-      +     '<button class="btn btn-outline" id="seq_stop">إنهاء</button>'
-      +   '</div>'
-      + '</div>'
+    // تبويبات شرائح نسبة الحضور
+    const tierTabsHTML = '<div class="outreach-tiers" role="tablist" aria-label="تقسيم الطلاب حسب نسبة الحضور">'
+      + '<button type="button" role="tab" aria-selected="' + (ui.activeTier === 'all') + '" class="outreach-tier-tab' + (ui.activeTier === 'all' ? ' is-active' : '') + '" data-tier="all">'
+      +   '<span>الكل</span><span class="outreach-tier-count">' + allItems.length + '</span>'
+      + '</button>'
+      + dataset.tiers.map(t => {
+          const pendingInTier = allItems.filter(x => x.tierId === t.id && !outreachStatusMeta(x.log.status).isDone).length;
+          const isAct = ui.activeTier === t.id;
+          return '<button type="button" role="tab" aria-selected="' + isAct + '" class="outreach-tier-tab' + (isAct ? ' is-active' : '') + '" data-tier="' + esc(t.id) + '" style="--tier-color:' + esc(t.color) + '">'
+            + '<span class="outreach-tier-dot"></span>'
+            + '<span>' + esc(t.label) + (t.id === 'rescue' ? ' (أقل من 50%)' : (t.id === 'watch' ? ' (50-99%)' : (t.id === 'ideal' ? ' (100%)' : ''))) + '</span>'
+            + '<span class="outreach-tier-count" title="المتبقي / الإجمالي">' + pendingInTier + '/' + t.count + '</span>'
+            + '</button>';
+        }).join('')
       + '</div>';
 
-    openModal('📲 إرسال متتابع (' + (currIdx + 1) + '/' + queue.length + ')', html);
-
-    if($('#seq_prev')) $('#seq_prev').onclick = () => { currIdx--; renderStep(); };
-    $('#seq_skip').onclick = () => { currIdx++; renderStep(); };
-    $('#seq_stop').onclick = closeModal;
-
-    if($('#seq_copy_img_btn')){
-      $('#seq_copy_img_btn').onclick = async () => {
-        const ok = await copyImageToClipboard(attachedImage);
-        if(ok) showToastMessage('✅ تم نسخ الصورة للحافظة! يمكنك الآن لصقها (Ctrl+V) في شات واتساب.');
-        else showToastMessage('⚠️ تعذر نسخ الصورة للحافظة في هذا المتصفح. يمكنك إرفاقها من الزائد في واتساب.');
-      };
+    // لوح إعداد رسالة الواتساب القابل للطي
+    let composerHTML = '';
+    if(ui.composerOpen){
+      const img = ui.attachedImage;
+      composerHTML = '<div class="outreach-subpanel" id="oc_composer_panel">'
+        + '<div class="outreach-subpanel-head">'
+        +   '<span class="outreach-subpanel-title">' + appIcon('sliders', 14) + ' إعداد رسالة الواتساب والتفضيلات</span>'
+        +   '<button type="button" class="btn btn-outline btn-sm" id="oc_composer_close" aria-label="إغلاق إعدادات الرسالة">' + appIcon('x', 13) + '</button>'
+        + '</div>'
+        + '<div class="grid2">'
+        +   '<label>جهة الاتصال الافتراضية'
+        +     '<select id="oc_target_pref">'
+        +       '<option value="guardian"' + (campaign.targetPref === 'guardian' ? ' selected' : '') + '>ولي الأمر أولاً (إن وُجد في الملف)</option>'
+        +       '<option value="student"' + (campaign.targetPref === 'student' ? ' selected' : '') + '>هاتف الطالب أولاً</option>'
+        +     '</select>'
+        +   '</label>'
+        +   '<label>نوع الواتساب'
+        +     '<select id="oc_wa_type">'
+        +       '<option value="normal"' + (campaign.waType === 'normal' ? ' selected' : '') + '>واتساب عادي</option>'
+        +       '<option value="business"' + (campaign.waType === 'business' ? ' selected' : '') + '>واتساب أعمال</option>'
+        +     '</select>'
+        +   '</label>'
+        + '</div>'
+        + '<div class="outreach-presets-row">'
+        +   '<span class="muted" style="font-size:11px;font-weight:700">قوالب سريعة:</span>'
+        +   '<button type="button" class="btn btn-outline btn-sm oc-preset-btn" data-preset="rescue">متابعة غياب</button>'
+        +   '<button type="button" class="btn btn-outline btn-sm oc-preset-btn" data-preset="watch">تشجيع متوسط</button>'
+        +   '<button type="button" class="btn btn-outline btn-sm oc-preset-btn" data-preset="ideal">شكر التزام</button>'
+        +   '<button type="button" class="btn btn-outline btn-sm oc-preset-btn" data-preset="all">رسالة عامة</button>'
+        + '</div>'
+        + '<div class="form-row">'
+        +   '<label>نص الرسالة (المتغيرات: {name}، {lesson}، {pct}، {group}، {date})'
+        +     '<textarea id="oc_tmpl_input" rows="3" dir="rtl">' + esc(campaign.template) + '</textarea>'
+        +   '</label>'
+        + '</div>'
+        + '<div class="outreach-img-row">'
+        +   '<label class="btn btn-outline btn-sm" style="cursor:pointer">'
+        +     appIcon('file-text', 13) + ' إرفاق صورة اختيارية'
+        +     '<input type="file" id="oc_img_input" accept="image/*" hidden>'
+        +   '</label>'
+        +   (img
+              ? '<div class="outreach-img-pill">'
+                + '<img src="' + img.dataUrl + '" alt="معاينة الصورة المرفقة" width="32" height="32">'
+                + '<span class="truncate">' + esc(img.name) + '</span>'
+                + '<button type="button" class="btn btn-outline btn-sm" id="oc_img_remove" aria-label="إزالة الصورة">' + appIcon('x', 12) + '</button>'
+                + '</div>'
+              : '<span class="muted" style="font-size:11px">تُنسخ تلقائياً للحافظة عند فتح واتساب</span>')
+        + '</div>'
+        + '</div>';
     }
-    if($('#seq_step_img_thumb')){
-      $('#seq_step_img_thumb').onclick = () => {
-        const w = window.open('');
-        if(w){
-          w.document.write('<body style="margin:0;background:#0f172a;display:flex;align-items:center;justify-content:center;height:100vh"><img src="' + attachedImage.dataUrl + '" style="max-width:95vw;max-height:95vh;object-fit:contain;border-radius:8px"></body>');
-        }
-      };
-    }
-    if($('#seq_native_share')){
-      $('#seq_native_share').onclick = () => {
-        if(navigator.share){
-          navigator.share({
-            files: [attachedImage.file],
-            title: item.targetLabel,
-            text: item.text
-          }).then(() => {
-            showToastMessage('✅ تم فتح المشاركة بنجاح');
-            currIdx++;
-            renderStep();
-          }).catch(()=>{});
-        }
-      };
+
+    // جسم العرض: وضع القائمة أو وضع التركيز
+    let bodyContentHTML = '';
+    if(ui.viewMode === 'focus'){
+      bodyContentHTML = buildFocusViewHTML(filtered, campaign);
+    } else {
+      bodyContentHTML = buildListViewHTML(filtered, campaign);
     }
 
-    $('#seq_copy_text').onclick = () => {
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(item.text).then(() => showToastMessage('تم نسخ نص الرسالة'));
-      } else fallbackCopy(item.text);
-    };
+    const html = '<div class="outreach-shell">'
+      // 1. شريط الدرس + الحملة + تبديل الوضع
+      + '<div class="outreach-topbar">'
+      +   '<div class="outreach-top-selects">'
+      +     '<label class="outreach-select-wrap">'
+      +       '<span class="visually-hidden">اختيار الدرس</span>'
+      +       appIcon('book', 14)
+      +       '<select id="oc_lesson_sel" aria-label="اختيار الدرس">' + lessonOpts + '</select>'
+      +     '</label>'
+      +     '<div class="outreach-camp-wrap">'
+      +       '<select id="oc_camp_sel" aria-label="حملة التواصل">' + campOpts + '</select>'
+      +       '<button type="button" class="btn btn-outline btn-sm' + (ui.campPanelOpen ? ' is-active' : '') + '" id="oc_camp_toggle" title="إدارة الحملات" aria-label="إدارة الحملات">' + appIcon('layers', 14) + '</button>'
+      +     '</div>'
+      +   '</div>'
+      +   '<div class="outreach-mode-seg" role="group" aria-label="طريقة العرض">'
+      +     '<button type="button" class="outreach-seg-btn' + (ui.viewMode === 'list' ? ' is-active' : '') + '" id="oc_mode_list" aria-pressed="' + (ui.viewMode === 'list') + '">' + appIcon('users', 13) + ' القائمة</button>'
+      +     '<button type="button" class="outreach-seg-btn' + (ui.viewMode === 'focus' ? ' is-active' : '') + '" id="oc_mode_focus" aria-pressed="' + (ui.viewMode === 'focus') + '">' + appIcon('zap', 13) + ' وضع التركيز</button>'
+      +   '</div>'
+      + '</div>'
+      + campPanelHTML
 
-    $('#seq_send_next').onclick = () => {
-      if(attachedImage){
-        copyImageToClipboard(attachedImage).catch(()=>{});
-      } else if(navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(item.text).catch(()=>{});
-      }
-      const url = waHrefNumber(item.phone, item.text, waType);
-      window.open(url, '_blank', 'noopener');
-      currIdx++;
-      renderStep();
-    };
+      // 2. شريط النطاق الزمني + التقدم
+      + '<div class="outreach-scope-bar">'
+      +   '<div class="outreach-scope-seg" role="group" aria-label="نطاق الشهور">'
+      +     (dataset.hasCurrent ? '<button type="button" class="outreach-seg-btn' + (campaign.scopeMode === 'current' ? ' is-active' : '') + '" data-scope="current" aria-pressed="' + (campaign.scopeMode === 'current') + '">الشهر الحالي</button>' : '')
+      +     '<button type="button" class="outreach-seg-btn' + (campaign.scopeMode === 'all' ? ' is-active' : '') + '" data-scope="all" aria-pressed="' + (campaign.scopeMode === 'all') + '">الحالي + المؤرشفة</button>'
+      +     (dataset.allArchiveObjs.length > 0 ? '<button type="button" class="outreach-seg-btn' + (campaign.scopeMode === 'custom' ? ' is-active' : '') + '" data-scope="custom" aria-pressed="' + (campaign.scopeMode === 'custom') + '">شهور محددة</button>' : '')
+      +   '</div>'
+      +   '<div class="outreach-progress-wrap">'
+      +     '<div class="outreach-progress-meta"><span>تم التواصل</span><strong class="tabular-nums">' + doneCount + ' من ' + totalCount + '</strong></div>'
+      +     '<div class="outreach-progress-track"><div class="outreach-progress-fill" style="width:' + progressPct + '%"></div></div>'
+      +   '</div>'
+      + '</div>'
+      + customMonthsHTML
+
+      // 3. تبويبات تقسيم نسب الحضور
+      + tierTabsHTML
+
+      // 4. البحث والفلاتر + زر لوح الرسالة (تُخفى أدوات البحث المخصصة للقائمة في وضع التركيز لإبراز البطاقة)
+      + (ui.viewMode === 'list'
+          ? '<div class="outreach-filters-bar">'
+            +   '<div class="outreach-search-wrap">'
+            +     appIcon('search', 14)
+            +     '<input type="search" id="oc_search" value="' + esc(ui.searchQuery) + '" placeholder="ابحث بالاسم أو الهاتف…" autocomplete="off">'
+            +   '</div>'
+            +   '<select id="oc_status_filter" aria-label="تصفية حسب حالة التواصل">'
+            +     '<option value="all"' + (ui.statusFilter === 'all' ? ' selected' : '') + '>كل الحالات</option>'
+            +     '<option value="pending_all"' + (ui.statusFilter === 'pending_all' ? ' selected' : '') + '>لم يُتواصل معهم بعد</option>'
+            +     '<option value="called_no_answer"' + (ui.statusFilter === 'called_no_answer' ? ' selected' : '') + '>لم يرد هاتفياً</option>'
+            +     '<option value="done"' + (ui.statusFilter === 'done' ? ' selected' : '') + '>تم التواصل</option>'
+            +   '</select>'
+            +   (dataset.groups.length > 0
+                  ? '<select id="oc_group_filter" aria-label="تصفية حسب المجموعة">'
+                    + '<option value="all"' + (ui.groupFilter === 'all' ? ' selected' : '') + '>كل المجموعات</option>'
+                    + dataset.groups.map(g => '<option value="' + esc(g.id) + '"' + (ui.groupFilter === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('')
+                    + '<option value="__none__"' + (ui.groupFilter === '__none__' ? ' selected' : '') + '>بدون مجموعة</option>'
+                    + '</select>'
+                  : '')
+            +   '<button type="button" class="btn btn-outline btn-sm' + (ui.composerOpen ? ' is-active' : '') + '" id="oc_composer_toggle">' + appIcon('sliders', 13) + ' إعداد الرسالة</button>'
+            + '</div>'
+            + ((dataset.allArchiveObjs.length > 0 && campaign.scopeMode !== 'current' && dataset.hasCurrent)
+                ? '<label class="outreach-arch-only-toggle">'
+                  + '<input type="checkbox" id="oc_include_arch_only"' + (campaign.includeArchivedOnly ? ' checked' : '') + '>'
+                  + '<span>تضمين طلاب الأرشيف السابقين</span>'
+                  + '</label>'
+                : '')
+          : '<div class="outreach-focus-tools">'
+            +   (dataset.groups.length > 0
+                  ? '<select id="oc_group_filter" aria-label="تصفية حسب المجموعة">'
+                    + '<option value="all"' + (ui.groupFilter === 'all' ? ' selected' : '') + '>كل المجموعات</option>'
+                    + dataset.groups.map(g => '<option value="' + esc(g.id) + '"' + (ui.groupFilter === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('')
+                    + '<option value="__none__"' + (ui.groupFilter === '__none__' ? ' selected' : '') + '>بدون مجموعة</option>'
+                    + '</select>'
+                  : '')
+            +   '<button type="button" class="btn btn-outline btn-sm' + (ui.composerOpen ? ' is-active' : '') + '" id="oc_composer_toggle">' + appIcon('sliders', 13) + ' إعداد الرسالة</button>'
+            + '</div>')
+      + composerHTML
+
+      // 5. المحتوى الرئيسي
+      + bodyContentHTML
+      + '</div>';
+
+    const titleStr = 'التواصل والمتابعة';
+    const modalBodyEl = $('#modalBody');
+    const modalOverlayEl = $('#modalOverlay');
+    if(modalOverlayEl && !modalOverlayEl.hidden && $('.outreach-shell') && modalBodyEl){
+      const prevScroll = modalBodyEl.scrollTop;
+      $('#modalTitle').innerHTML = formatTitleWithIcon(titleStr);
+      modalBodyEl.innerHTML = html;
+      modalBodyEl.scrollTop = prevScroll;
+    } else {
+      openModal(titleStr, html);
+    }
+    bindEventsInModal(ctx, campaign, dataset, filtered);
   }
 
-  renderStep();
+  function buildListViewHTML(filtered, campaign){
+    if(filtered.length === 0){
+      return '<div class="outreach-empty">'
+        + appIcon('check-circle', 28)
+        + '<div class="outreach-empty-title">لا توجد نتائج مطابقة</div>'
+        + '<p class="muted">جرّب تغيير شريحة نسبة الحضور أو تصفية حالة التواصل.</p>'
+        + '</div>';
+    }
+    const visible = filtered.slice(0, ui.visibleLimit);
+    const hasMore = filtered.length > visible.length;
+
+    const cardsHTML = visible.map(it => {
+      const meta = outreachStatusMeta(it.log.status);
+      const primaryPh = it.phoneInfo.primary;
+      const timeTxt = formatOutreachTime(it.log.updatedAt);
+      const pctText = (it.pct !== null) ? (it.pct + '%') : '—';
+
+      let inlineArea = '';
+
+      // إذا طلب المستخدم اختيار رقم من عدة أرقام موجودة فعلاً (مع إخفاء ولي الأمر إذا لم يوجد)
+      if(ui.pickingPhone && ui.pickingPhone.key === it.studentKey){
+        const actLabel = ui.pickingPhone.action === 'call' ? 'اختر رقماً للاتصال:' : 'اختر رقماً للواتساب:';
+        inlineArea = '<div class="outreach-inline-drawer">'
+          + '<div class="outreach-inline-head"><span>' + actLabel + '</span>'
+          + '<button type="button" class="btn btn-outline btn-sm oc-cancel-inline" data-key="' + esc(it.studentKey) + '">إلغاء</button></div>'
+          + '<div class="outreach-phone-choices">'
+          + it.phoneInfo.phones.map(p =>
+              '<button type="button" class="btn btn-outline btn-sm oc-pick-phone" data-key="' + esc(it.studentKey) + '" data-action="' + esc(ui.pickingPhone.action) + '" data-phone="' + esc(p.number) + '">'
+              + appIcon(ui.pickingPhone.action === 'call' ? 'phone' : 'whatsapp', 13)
+              + ' <span>' + esc(p.label) + ':</span> <b dir="ltr" class="tabular-nums">' + esc(p.local) + '</b>'
+              + '</button>'
+            ).join('')
+          + '</div>'
+          + '</div>';
+      } else if(ui.pendingCallKey === it.studentKey){
+        // شريط تأكيد نتيجة المكالمة الهاتفية مباشرة بعد الاتصال
+        inlineArea = '<div class="outreach-inline-drawer is-call-prompt">'
+          + '<div class="outreach-inline-head"><span>نتيجة الاتصال بـ <b dir="ltr">' + esc(localPhone(ui.pendingCallPhone)) + '</b>:</span></div>'
+          + '<div class="outreach-outcome-btns">'
+          +   '<button type="button" class="btn btn-primary btn-sm oc-mark-answered" data-key="' + esc(it.studentKey) + '" data-phone="' + esc(ui.pendingCallPhone) + '">' + appIcon('check', 13) + ' تم الرد هاتفياً</button>'
+          +   '<button type="button" class="btn btn-outline btn-sm oc-mark-noanswer-wa" data-key="' + esc(it.studentKey) + '" data-phone="' + esc(ui.pendingCallPhone) + '">' + appIcon('whatsapp', 13) + ' لم يرد ← إرسال واتساب</button>'
+          +   '<button type="button" class="btn btn-outline btn-sm oc-cancel-inline" data-key="' + esc(it.studentKey) + '">تراجع</button>'
+          + '</div>'
+          + '</div>';
+      } else if(ui.editingKey === it.studentKey){
+        // نافذة تعديل الحالة والملاحظة
+        inlineArea = '<div class="outreach-inline-drawer">'
+          + '<div class="outreach-inline-head"><span>تحديث حالة التواصل والملاحظة</span>'
+          + '<button type="button" class="btn btn-outline btn-sm oc-cancel-inline" data-key="' + esc(it.studentKey) + '">إغلاق</button></div>'
+          + '<div class="outreach-outcome-btns">'
+          +   '<button type="button" class="btn btn-outline btn-sm oc-set-status" data-key="' + esc(it.studentKey) + '" data-st="pending">' + appIcon('clock', 12) + ' بانتظار التواصل</button>'
+          +   '<button type="button" class="btn btn-outline btn-sm oc-set-status" data-key="' + esc(it.studentKey) + '" data-st="called_answered">' + appIcon('check-circle', 12) + ' تم الرد هاتفياً</button>'
+          +   '<button type="button" class="btn btn-outline btn-sm oc-set-status" data-key="' + esc(it.studentKey) + '" data-st="called_no_answer">' + appIcon('phone-off', 12) + ' لم يرد هاتفياً</button>'
+          +   '<button type="button" class="btn btn-outline btn-sm oc-set-status" data-key="' + esc(it.studentKey) + '" data-st="wa_sent">' + appIcon('whatsapp', 12) + ' تم التواصل واتساب</button>'
+          + '</div>'
+          + '<div class="outreach-note-row">'
+          +   '<input type="text" class="oc-note-input" data-key="' + esc(it.studentKey) + '" value="' + esc(it.log.note || '') + '" placeholder="أضف ملاحظة متابعة قصيرة…">'
+          +   '<button type="button" class="btn btn-primary btn-sm oc-save-note" data-key="' + esc(it.studentKey) + '">حفظ</button>'
+          + '</div>'
+          + '</div>';
+      }
+
+      const subInfoParts = [];
+      if(primaryPh){
+        const rolePrefix = it.phoneInfo.hasGuardian ? (primaryPh.label + ': ') : '';
+        subInfoParts.push('<span dir="ltr" class="tabular-nums">' + esc(primaryPh.local) + '</span>' + (rolePrefix ? ' (' + esc(primaryPh.label) + ')' : ''));
+      } else {
+        subInfoParts.push('<span>لا يوجد رقم مسجل</span>');
+      }
+      if(!it.isCurrent) subInfoParts.push('<span>أرشيف سابق</span>');
+      if(timeTxt) subInfoParts.push('<span>' + esc(timeTxt) + '</span>');
+
+      return '<article class="outreach-card ' + meta.cls + '">'
+        + '<div class="outreach-card-top">'
+        +   '<div class="outreach-card-id">'
+        +     '<div class="outreach-card-name">' + esc(it.student.name) + '</div>'
+        +     '<div class="outreach-card-sub">' + subInfoParts.join(' · ') + '</div>'
+        +   '</div>'
+        +   '<div class="outreach-card-badges">'
+        +     '<span class="outreach-pct-pill" style="--tier-color:' + esc(it.tierColor) + '">' + esc(pctText) + '</span>'
+        +     '<span class="outreach-status-pill ' + meta.cls + '">' + appIcon(meta.icon, 12) + ' ' + esc(meta.label) + '</span>'
+        +   '</div>'
+        + '</div>'
+        + (it.log.note ? '<div class="outreach-card-note">' + esc(it.log.note) + '</div>' : '')
+        + '<div class="outreach-card-actions">'
+        +   '<button type="button" class="btn btn-outline btn-sm oc-act-call" data-key="' + esc(it.studentKey) + '"' + (it.phoneInfo.phones.length === 0 ? ' disabled' : '') + '>'
+        +     appIcon('phone', 13) + ' اتصال'
+        +   '</button>'
+        +   (it.log.status === 'called_no_answer'
+              ? '<button type="button" class="btn btn-whatsapp btn-sm oc-act-wa" data-key="' + esc(it.studentKey) + '"' + (it.phoneInfo.phones.length === 0 ? ' disabled' : '') + '>' + appIcon('whatsapp', 13) + ' إرسال واتساب الآن</button>'
+              : '<button type="button" class="btn btn-outline btn-sm oc-act-wa" data-key="' + esc(it.studentKey) + '"' + (it.phoneInfo.phones.length === 0 ? ' disabled' : '') + '>' + appIcon('whatsapp', 13) + ' واتساب</button>')
+        +   '<button type="button" class="btn btn-outline btn-sm oc-act-edit" data-key="' + esc(it.studentKey) + '" title="تعديل حالة التواصل والملاحظة" aria-label="تعديل حالة التواصل">'
+        +     appIcon('edit', 13) + ' الحالة'
+        +   '</button>'
+        + '</div>'
+        + inlineArea
+        + '</article>';
+    }).join('');
+
+    return '<div class="outreach-list" id="oc_list">' + cardsHTML + '</div>'
+      + (hasMore
+          ? '<div class="outreach-load-more"><button type="button" class="btn btn-outline btn-sm" id="oc_load_more">عرض المزيد (' + (filtered.length - visible.length) + ' متبقي)</button></div>'
+          : '');
+  }
+
+  function buildFocusViewHTML(filtered, campaign){
+    const queue = filtered.filter(it => !outreachStatusMeta(it.log.status).isDone);
+    if(queue.length === 0){
+      return '<div class="outreach-empty">'
+        + appIcon('check-circle', 34)
+        + '<div class="outreach-empty-title">اكتملت متابعة جميع الطلاب في هذه القائمة</div>'
+        + '<p class="muted">يمكنك التبديل لشريحة حضور أخرى أو العودة لعرض القائمة.</p>'
+        + '<button type="button" class="btn btn-primary btn-sm" id="oc_focus_back_list">العودة إلى القائمة</button>'
+        + '</div>';
+    }
+    if(ui.focusIdx >= queue.length) ui.focusIdx = 0;
+    if(ui.focusIdx < 0) ui.focusIdx = 0;
+    const it = queue[ui.focusIdx];
+    const meta = outreachStatusMeta(it.log.status);
+    const phones = it.phoneInfo.phones;
+    const activePhone = ui.focusPhone && phones.some(p => p.number === ui.focusPhone)
+      ? ui.focusPhone
+      : (it.phoneInfo.primary ? it.phoneInfo.primary.number : '');
+    const pctText = (it.pct !== null) ? (it.pct + '% حضور (' + it.done + '/' + it.total + ')') : 'لم تُسجَّل حصص بعد';
+    const waText = formatOutreachTemplate(campaign.template, it);
+
+    // أزرار الأرقام المتوفرة فعلياً فقط (دون إظهار ولي الأمر إن لم يوجد)
+    let phoneSelectorHTML = '';
+    if(phones.length === 0){
+      phoneSelectorHTML = '<div class="outreach-focus-nophone">لا يوجد رقم هاتف مسجل لهذا الطالب.</div>';
+    } else if(phones.length === 1){
+      const p = phones[0];
+      phoneSelectorHTML = '<div class="outreach-focus-single-phone">'
+        + (it.phoneInfo.hasGuardian ? '<span>' + esc(p.label) + ':</span> ' : '')
+        + '<b dir="ltr" class="tabular-nums">' + esc(p.local) + '</b>'
+        + '</div>';
+    } else {
+      phoneSelectorHTML = '<div class="outreach-focus-phones-row" role="group" aria-label="الأرقام المتاحة">'
+        + phones.map(p =>
+            '<button type="button" class="btn btn-sm ' + (activePhone === p.number ? 'btn-primary' : 'btn-outline') + ' oc-focus-pick-phone" data-phone="' + esc(p.number) + '">'
+            + '<span>' + esc(p.label) + ':</span> <b dir="ltr" class="tabular-nums">' + esc(p.local) + '</b>'
+            + '</button>'
+          ).join('')
+        + '</div>';
+    }
+
+    const showWaPanel = (ui.focusStage === 'no_answer' || it.log.status === 'called_no_answer');
+
+    return '<div class="outreach-focus-wrap">'
+      + '<div class="outreach-focus-counter">'
+      +   '<span>متبقي <b class="tabular-nums">' + queue.length + '</b> طالب</span>'
+      +   '<span class="tabular-nums">' + (ui.focusIdx + 1) + ' / ' + queue.length + '</span>'
+      + '</div>'
+      + '<div class="outreach-focus-card">'
+      +   '<div class="outreach-focus-badges">'
+      +     '<span class="outreach-pct-pill" style="--tier-color:' + esc(it.tierColor) + '">' + esc(it.tierLabel) + ' · ' + esc(pctText) + '</span>'
+      +     '<span class="outreach-status-pill ' + meta.cls + '">' + appIcon(meta.icon, 12) + ' ' + esc(meta.label) + '</span>'
+      +   '</div>'
+      +   '<h3 class="outreach-focus-name">' + esc(it.student.name) + '</h3>'
+      +   (it.groupName ? '<div class="muted" style="font-size:12px">' + esc(it.groupName) + '</div>' : '')
+      +   phoneSelectorHTML
+      +   (phones.length > 0
+            ? '<div class="outreach-focus-actions">'
+              +   '<button type="button" class="btn btn-primary oc-focus-call" data-key="' + esc(it.studentKey) + '" data-phone="' + esc(activePhone) + '">'
+              +     appIcon('phone', 15) + ' اتصال هاتفي الآن'
+              +   '</button>'
+              +   '<div class="outreach-focus-outcomes">'
+              +     '<button type="button" class="btn btn-outline oc-focus-answered" data-key="' + esc(it.studentKey) + '" data-phone="' + esc(activePhone) + '">'
+              +       appIcon('check-circle', 14) + ' تم الرد (حفظ والتالي)'
+              +     '</button>'
+              +     '<button type="button" class="btn btn-outline oc-focus-noanswer" data-key="' + esc(it.studentKey) + '" data-phone="' + esc(activePhone) + '">'
+              +       appIcon('phone-off', 14) + ' لم يرد ← واتساب'
+              +     '</button>'
+              +   '</div>'
+              + '</div>'
+            : '')
+      +   (showWaPanel && phones.length > 0
+            ? '<div class="outreach-focus-wa-box">'
+              +   '<div class="outreach-focus-wa-label">' + appIcon('whatsapp', 13) + ' رسالة المتابعة الجاهزة عبر واتساب:</div>'
+              +   '<div class="outreach-focus-wa-preview">' + esc(waText) + '</div>'
+              +   '<button type="button" class="btn btn-whatsapp" id="oc_focus_send_wa" data-key="' + esc(it.studentKey) + '" data-phone="' + esc(activePhone) + '">'
+              +     appIcon('send', 14) + ' إرسال عبر واتساب وتوثيق التواصل'
+              +   '</button>'
+              + '</div>'
+            : '')
+      +   '<div class="outreach-note-row" style="margin-top:10px">'
+      +     '<input type="text" id="oc_focus_note" value="' + esc(it.log.note || '') + '" placeholder="ملاحظة سريعة (اختياري)…">'
+      +   '</div>'
+      + '</div>'
+      + '<div class="outreach-focus-nav">'
+      +   '<button type="button" class="btn btn-outline btn-sm" id="oc_focus_prev"' + (queue.length <= 1 ? ' disabled' : '') + '>' + appIcon('arrow-right', 13) + ' السابق</button>'
+      +   '<button type="button" class="btn btn-outline btn-sm" id="oc_focus_skip"' + (queue.length <= 1 ? ' disabled' : '') + '>تخطي مؤقتاً ' + appIcon('arrow-left', 13) + '</button>'
+      + '</div>'
+      + '</div>';
+  }
+
+  function bindEventsInModal(ctx, campaign, dataset, filtered){
+    const findItem = (k) => dataset.items.find(x => x.studentKey === k);
+
+    if($('#oc_lesson_sel')){
+      $('#oc_lesson_sel').onchange = (e) => {
+        activeCtxKey = e.target.value;
+        ui.activeTier = 'all';
+        ui.groupFilter = 'all';
+        ui.visibleLimit = 30;
+        ui.pendingCallKey = null;
+        ui.pickingPhone = null;
+        ui.editingKey = null;
+        ui.focusIdx = 0;
+        ui.focusStage = 'idle';
+        ui.focusPhone = '';
+        renderModalContent();
+      };
+    }
+
+    if($('#oc_camp_sel')){
+      $('#oc_camp_sel').onchange = (e) => {
+        const host = getOutreachHostContainer(ctx);
+        if(host){
+          host.activeOutreachCampaignId = e.target.value;
+          saveState();
+        }
+        ui.pendingCallKey = null;
+        ui.pickingPhone = null;
+        ui.editingKey = null;
+        ui.focusIdx = 0;
+        ui.focusStage = 'idle';
+        renderModalContent();
+      };
+    }
+
+    if($('#oc_camp_toggle')){
+      $('#oc_camp_toggle').onclick = () => {
+        ui.campPanelOpen = !ui.campPanelOpen;
+        renderModalContent();
+      };
+    }
+    if($('#oc_camp_panel_close')){
+      $('#oc_camp_panel_close').onclick = () => { ui.campPanelOpen = false; renderModalContent(); };
+    }
+    if($('#oc_camp_new')){
+      $('#oc_camp_new').onclick = () => {
+        const name = window.prompt('اسم حملة التواصل الجديدة:', 'متابعة ' + new Date().toLocaleDateString('ar-EG'));
+        if(!name || !name.trim()) return;
+        const { list, host } = ensureOutreachCampaigns(ctx);
+        const newCamp = normalizeOutreachCampaign({
+          id: uid('camp'),
+          name: name.trim(),
+          scopeMode: campaign.scopeMode,
+          selectedArchiveKeys: campaign.selectedArchiveKeys.slice(),
+          includeCurrentInCustom: campaign.includeCurrentInCustom,
+          includeArchivedOnly: campaign.includeArchivedOnly,
+          targetPref: campaign.targetPref,
+          waType: campaign.waType,
+          template: campaign.template
+        }, state.settings && state.settings.whatsappType);
+        list.push(newCamp);
+        host.activeOutreachCampaignId = newCamp.id;
+        saveState();
+        ui.campPanelOpen = false;
+        ui.focusIdx = 0;
+        showToastMessage('تم إنشاء حملة «' + esc(newCamp.name) + '»');
+        renderModalContent();
+      };
+    }
+    if($('#oc_camp_rename')){
+      $('#oc_camp_rename').onclick = () => {
+        const nextName = window.prompt('تعديل اسم الحملة:', campaign.name);
+        if(!nextName || !nextName.trim()) return;
+        campaign.name = nextName.trim();
+        campaign.updatedAt = new Date().toISOString();
+        saveState();
+        renderModalContent();
+      };
+    }
+    if($('#oc_camp_reset')){
+      $('#oc_camp_reset').onclick = () => {
+        if(!window.confirm('تصفير جميع حالات التواصل في حملة «' + campaign.name + '» للبدء من جديد؟')) return;
+        campaign.logs = {};
+        campaign.updatedAt = new Date().toISOString();
+        saveState();
+        ui.focusIdx = 0;
+        ui.focusStage = 'idle';
+        showToastMessage('تم تصفير سجل الحملة.');
+        renderModalContent();
+      };
+    }
+    if($('#oc_camp_delete')){
+      $('#oc_camp_delete').onclick = () => {
+        const { list, host } = ensureOutreachCampaigns(ctx);
+        if(list.length <= 1) return;
+        if(!window.confirm('حذف حملة «' + campaign.name + '» وسجلها نهائياً؟')) return;
+        const idx = list.findIndex(c => c.id === campaign.id);
+        if(idx >= 0) list.splice(idx, 1);
+        host.activeOutreachCampaignId = list[0].id;
+        saveState();
+        ui.campPanelOpen = false;
+        renderModalContent();
+      };
+    }
+
+    if($('#oc_mode_list')) $('#oc_mode_list').onclick = () => { ui.viewMode = 'list'; ui.focusStage = 'idle'; renderModalContent(); };
+    if($('#oc_mode_focus')) $('#oc_mode_focus').onclick = () => { ui.viewMode = 'focus'; ui.focusIdx = 0; ui.focusStage = 'idle'; ui.focusPhone = ''; renderModalContent(); };
+
+    $$('.outreach-scope-seg [data-scope]').forEach(btn => {
+      btn.onclick = () => {
+        campaign.scopeMode = btn.dataset.scope;
+        if(campaign.scopeMode === 'custom' && campaign.selectedArchiveKeys.length === 0 && dataset.allArchiveObjs.length > 0){
+          campaign.selectedArchiveKeys = [dataset.allArchiveObjs[dataset.allArchiveObjs.length - 1].key];
+        }
+        campaign.updatedAt = new Date().toISOString();
+        saveState();
+        ui.visibleLimit = 30;
+        ui.focusIdx = 0;
+        renderModalContent();
+      };
+    });
+
+    if($('#oc_custom_cur')){
+      $('#oc_custom_cur').onchange = (e) => {
+        campaign.includeCurrentInCustom = e.target.checked;
+        saveState();
+        renderModalContent();
+      };
+    }
+    $$('.oc-custom-arch-cb').forEach(cb => {
+      cb.onchange = () => {
+        campaign.selectedArchiveKeys = $$('.oc-custom-arch-cb:checked').map(x => x.value);
+        saveState();
+        renderModalContent();
+      };
+    });
+
+    if($('#oc_include_arch_only')){
+      $('#oc_include_arch_only').onchange = (e) => {
+        campaign.includeArchivedOnly = e.target.checked;
+        saveState();
+        renderModalContent();
+      };
+    }
+
+    $$('.outreach-tier-tab').forEach(btn => {
+      btn.onclick = () => {
+        ui.activeTier = btn.dataset.tier;
+        ui.visibleLimit = 30;
+        ui.focusIdx = 0;
+        ui.focusStage = 'idle';
+        renderModalContent();
+      };
+    });
+
+    if($('#oc_search')){
+      $('#oc_search').oninput = (e) => {
+        const pos = e.target.selectionStart;
+        ui.searchQuery = e.target.value;
+        ui.visibleLimit = 30;
+        ui.focusIdx = 0;
+        renderModalContent();
+        const inp = $('#oc_search');
+        if(inp){
+          inp.focus();
+          try { inp.setSelectionRange(pos, pos); } catch(_){}
+        }
+      };
+    }
+    if($('#oc_status_filter')){
+      $('#oc_status_filter').onchange = (e) => {
+        ui.statusFilter = e.target.value;
+        ui.visibleLimit = 30;
+        ui.focusIdx = 0;
+        renderModalContent();
+      };
+    }
+    if($('#oc_group_filter')){
+      $('#oc_group_filter').onchange = (e) => {
+        ui.groupFilter = e.target.value;
+        ui.visibleLimit = 30;
+        ui.focusIdx = 0;
+        renderModalContent();
+      };
+    }
+
+    if($('#oc_composer_toggle')){
+      $('#oc_composer_toggle').onclick = () => { ui.composerOpen = !ui.composerOpen; renderModalContent(); };
+    }
+    if($('#oc_composer_close')){
+      $('#oc_composer_close').onclick = () => { ui.composerOpen = false; renderModalContent(); };
+    }
+    if($('#oc_target_pref')){
+      $('#oc_target_pref').onchange = (e) => {
+        campaign.targetPref = e.target.value === 'student' ? 'student' : 'guardian';
+        saveState();
+        renderModalContent();
+      };
+    }
+    if($('#oc_wa_type')){
+      $('#oc_wa_type').onchange = (e) => {
+        campaign.waType = e.target.value === 'business' ? 'business' : 'normal';
+        saveState();
+      };
+    }
+    $$('.oc-preset-btn').forEach(b => {
+      b.onclick = () => {
+        const tmpl = OUTREACH_DEFAULT_TEMPLATES[b.dataset.preset] || OUTREACH_DEFAULT_TEMPLATES.all;
+        campaign.template = tmpl;
+        saveState();
+        if($('#oc_tmpl_input')) $('#oc_tmpl_input').value = tmpl;
+      };
+    });
+    if($('#oc_tmpl_input')){
+      $('#oc_tmpl_input').oninput = (e) => {
+        campaign.template = e.target.value;
+        saveState();
+      };
+    }
+    if($('#oc_img_input')){
+      $('#oc_img_input').onchange = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          ui.attachedImage = { file, dataUrl: ev.target.result, name: file.name, size: file.size, type: file.type };
+          renderModalContent();
+        };
+        reader.readAsDataURL(file);
+      };
+    }
+    if($('#oc_img_remove')){
+      $('#oc_img_remove').onclick = () => {
+        ui.attachedImage = null;
+        renderModalContent();
+      };
+    }
+
+    // أفعال بطاقات القائمة
+    $$('.oc-act-call').forEach(btn => {
+      btn.onclick = () => {
+        const it = findItem(btn.dataset.key);
+        if(!it || !it.phoneInfo.phones.length){
+          showToastMessage('لا يوجد رقم هاتف مسجل لهذا الطالب.');
+          return;
+        }
+        ui.editingKey = null;
+        if(it.phoneInfo.phones.length === 1){
+          const ph = it.phoneInfo.phones[0].number;
+          ui.pickingPhone = null;
+          ui.pendingCallKey = it.studentKey;
+          ui.pendingCallPhone = ph;
+          triggerOutreachPhoneDial(ph);
+          renderModalContent();
+        } else {
+          ui.pendingCallKey = null;
+          ui.pickingPhone = { key: it.studentKey, action: 'call' };
+          renderModalContent();
+        }
+      };
+    });
+
+    $$('.oc-act-wa').forEach(btn => {
+      btn.onclick = () => {
+        const it = findItem(btn.dataset.key);
+        if(!it || !it.phoneInfo.phones.length){
+          showToastMessage('لا يوجد رقم هاتف مسجل لهذا الطالب.');
+          return;
+        }
+        ui.editingKey = null;
+        if(it.phoneInfo.phones.length === 1 || (it.log.status === 'called_no_answer' && it.log.phoneUsed)){
+          const ph = (it.log.status === 'called_no_answer' && it.log.phoneUsed) ? it.log.phoneUsed : it.phoneInfo.phones[0].number;
+          openOutreachWhatsApp(it, ph, campaign.waType, campaign.template, ui.attachedImage);
+          setOutreachLogForStudent(campaign, it, { status: 'wa_sent', method: 'whatsapp', phoneUsed: ph });
+          ui.pickingPhone = null;
+          ui.pendingCallKey = null;
+          renderModalContent();
+        } else {
+          ui.pendingCallKey = null;
+          ui.pickingPhone = { key: it.studentKey, action: 'wa' };
+          renderModalContent();
+        }
+      };
+    });
+
+    $$('.oc-pick-phone').forEach(btn => {
+      btn.onclick = () => {
+        const it = findItem(btn.dataset.key);
+        const ph = btn.dataset.phone;
+        const act = btn.dataset.action;
+        if(!it || !ph) return;
+        ui.pickingPhone = null;
+        if(act === 'call'){
+          ui.pendingCallKey = it.studentKey;
+          ui.pendingCallPhone = ph;
+          triggerOutreachPhoneDial(ph);
+          renderModalContent();
+        } else {
+          openOutreachWhatsApp(it, ph, campaign.waType, campaign.template, ui.attachedImage);
+          setOutreachLogForStudent(campaign, it, { status: 'wa_sent', method: 'whatsapp', phoneUsed: ph });
+          renderModalContent();
+        }
+      };
+    });
+
+    $$('.oc-mark-answered').forEach(btn => {
+      btn.onclick = () => {
+        const it = findItem(btn.dataset.key);
+        if(!it) return;
+        setOutreachLogForStudent(campaign, it, { status: 'called_answered', method: 'phone', phoneUsed: btn.dataset.phone || '' });
+        ui.pendingCallKey = null;
+        renderModalContent();
+      };
+    });
+
+    $$('.oc-mark-noanswer-wa').forEach(btn => {
+      btn.onclick = () => {
+        const it = findItem(btn.dataset.key);
+        const ph = btn.dataset.phone || (it && it.phoneInfo.primary && it.phoneInfo.primary.number) || '';
+        if(!it) return;
+        setOutreachLogForStudent(campaign, it, { status: 'called_no_answer', method: 'phone', phoneUsed: ph });
+        ui.pendingCallKey = null;
+        if(ph){
+          openOutreachWhatsApp(it, ph, campaign.waType, campaign.template, ui.attachedImage);
+          setOutreachLogForStudent(campaign, it, { status: 'wa_sent', method: 'whatsapp', phoneUsed: ph });
+        }
+        renderModalContent();
+      };
+    });
+
+    $$('.oc-act-edit').forEach(btn => {
+      btn.onclick = () => {
+        ui.pendingCallKey = null;
+        ui.pickingPhone = null;
+        ui.editingKey = (ui.editingKey === btn.dataset.key) ? null : btn.dataset.key;
+        renderModalContent();
+      };
+    });
+
+    $$('.oc-cancel-inline').forEach(btn => {
+      btn.onclick = () => {
+        ui.pendingCallKey = null;
+        ui.pickingPhone = null;
+        ui.editingKey = null;
+        renderModalContent();
+      };
+    });
+
+    $$('.oc-set-status').forEach(btn => {
+      btn.onclick = () => {
+        const it = findItem(btn.dataset.key);
+        if(!it) return;
+        const st = btn.dataset.st;
+        const method = (st === 'wa_sent') ? 'whatsapp' : (st === 'pending' ? '' : 'phone');
+        setOutreachLogForStudent(campaign, it, { status: st, method });
+        renderModalContent();
+      };
+    });
+
+    $$('.oc-save-note').forEach(btn => {
+      btn.onclick = () => {
+        const it = findItem(btn.dataset.key);
+        const inp = $('.oc-note-input[data-key="' + CSS.escape(btn.dataset.key) + '"]');
+        if(!it || !inp) return;
+        setOutreachLogForStudent(campaign, it, { note: inp.value.trim() });
+        ui.editingKey = null;
+        showToastMessage('تم حفظ الملاحظة.');
+        renderModalContent();
+      };
+    });
+
+    if($('#oc_load_more')){
+      $('#oc_load_more').onclick = () => {
+        ui.visibleLimit += 30;
+        renderModalContent();
+      };
+    }
+
+    // أفعال وضع التركيز (Focus Mode)
+    if($('#oc_focus_back_list')){
+      $('#oc_focus_back_list').onclick = () => { ui.viewMode = 'list'; renderModalContent(); };
+    }
+    $$('.oc-focus-pick-phone').forEach(btn => {
+      btn.onclick = () => { ui.focusPhone = btn.dataset.phone; renderModalContent(); };
+    });
+    if($('.oc-focus-call')){
+      $('.oc-focus-call').onclick = () => {
+        const ph = $('.oc-focus-call').dataset.phone;
+        if(ph) triggerOutreachPhoneDial(ph);
+      };
+    }
+    if($('.oc-focus-answered')){
+      $('.oc-focus-answered').onclick = () => {
+        const btn = $('.oc-focus-answered');
+        const it = findItem(btn.dataset.key);
+        if(!it) return;
+        const note = $('#oc_focus_note') ? $('#oc_focus_note').value.trim() : it.log.note;
+        setOutreachLogForStudent(campaign, it, { status: 'called_answered', method: 'phone', phoneUsed: btn.dataset.phone || '', note });
+        ui.focusStage = 'idle';
+        ui.focusPhone = '';
+        renderModalContent();
+      };
+    }
+    if($('.oc-focus-noanswer')){
+      $('.oc-focus-noanswer').onclick = () => {
+        const btn = $('.oc-focus-noanswer');
+        const it = findItem(btn.dataset.key);
+        if(!it) return;
+        const note = $('#oc_focus_note') ? $('#oc_focus_note').value.trim() : it.log.note;
+        setOutreachLogForStudent(campaign, it, { status: 'called_no_answer', method: 'phone', phoneUsed: btn.dataset.phone || '', note });
+        ui.focusStage = 'no_answer';
+        renderModalContent();
+      };
+    }
+    if($('#oc_focus_send_wa')){
+      $('#oc_focus_send_wa').onclick = () => {
+        const btn = $('#oc_focus_send_wa');
+        const it = findItem(btn.dataset.key);
+        const ph = btn.dataset.phone;
+        if(!it || !ph) return;
+        const note = $('#oc_focus_note') ? $('#oc_focus_note').value.trim() : it.log.note;
+        openOutreachWhatsApp(it, ph, campaign.waType, campaign.template, ui.attachedImage);
+        setOutreachLogForStudent(campaign, it, { status: 'wa_sent', method: 'whatsapp', phoneUsed: ph, note });
+        ui.focusStage = 'idle';
+        ui.focusPhone = '';
+        renderModalContent();
+      };
+    }
+    if($('#oc_focus_prev')){
+      $('#oc_focus_prev').onclick = () => {
+        const queue = filtered.filter(it => !outreachStatusMeta(it.log.status).isDone);
+        if(queue.length > 1) ui.focusIdx = (ui.focusIdx - 1 + queue.length) % queue.length;
+        ui.focusStage = 'idle';
+        ui.focusPhone = '';
+        renderModalContent();
+      };
+    }
+    if($('#oc_focus_skip')){
+      $('#oc_focus_skip').onclick = () => {
+        const queue = filtered.filter(it => !outreachStatusMeta(it.log.status).isDone);
+        if(queue.length > 1) ui.focusIdx = (ui.focusIdx + 1) % queue.length;
+        ui.focusStage = 'idle';
+        ui.focusPhone = '';
+        renderModalContent();
+      };
+    }
+  }
+
+  renderModalContent();
+}
+
+function openSequentialMessagingModal(initialSource){
+  return openOutreachCenterModal(initialSource);
 }
 
 /* ---------- 3. سجل مدفوعات ومصروفات الطالب (Payments & Expenses) ---------- */
@@ -5793,7 +6640,7 @@ function renderArchiveDetail(idx){
   html += '<div class="toolbar">'
     + '<button id="archAddStudentBtn" class="btn btn-primary">' + appIcon('plus', 14) + ' عضو جديد</button>'
     + '<button id="archBulkSelectBtn" class="btn ' + (isBulkSelecting ? 'btn-primary' : 'btn-outline') + '">' + appIcon('check-square', 14) + (isBulkSelecting ? ' إنهاء التحديد' : ' تحديد متعدد') + '</button>'
-    + '<button id="archSeqMsgBtn" class="btn btn-outline" title="مراسلة تسلسلية عبر واتساب">' + appIcon('whatsapp', 14) + ' مراسلة جماعية</button>'
+    + '<button id="archSeqMsgBtn" class="btn btn-outline" title="مركز التواصل الهاتفي والواتساب ومتابعة الطلاب">' + appIcon('phone', 14) + ' التواصل والمتابعة</button>'
     + (hiddenArchList.length > 0 ? '<button id="archHiddenStudentsBtn" class="btn btn-outline" style="color:#b91c1c;border-color:#fca5a5;font-weight:700">' + appIcon('user-x', 14) + ' المحجوبون (' + hiddenArchList.length + ')</button>' : '')
     + '<div class="toolbar-dropdown">'
     +   '<button class="btn btn-outline" id="archReportsMenuBtn">' + appIcon('chart', 14) + ' التقارير ' + appIcon('chevron-down', 11) + '</button>'

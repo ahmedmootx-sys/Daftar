@@ -1247,6 +1247,7 @@ th.col-drop-target-right{border-right:3px solid var(--primary)!important}
   .modal:has(.comp-table),
   .modal:has(.stats-table),
   .modal:has(.seq-st-list),
+  .modal:has(.outreach-shell),
   .modal:has(.bulk-select-list) {
     max-width: 960px;
   }
@@ -2322,5 +2323,699 @@ body.lite-mode .lesson-card {
     text-align: center !important;
     white-space: normal !important;
     word-break: break-word !important;
+  }
+}
+
+/* ===== v56: مركز التواصل والمتابعة (Outreach Center) ===== */
+.visually-hidden{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+  overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;
+}
+.tabular-nums{font-variant-numeric:tabular-nums}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.outreach-shell{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  text-align:right;
+  direction:rtl;
+  min-width:0;
+}
+.outreach-shell button:focus-visible,
+.outreach-shell select:focus-visible,
+.outreach-shell input:focus-visible,
+.outreach-shell textarea:focus-visible{
+  outline:2px solid var(--primary);
+  outline-offset:1px;
+}
+
+.outreach-topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.outreach-top-selects{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex:1 1 280px;
+  min-width:0;
+  flex-wrap:wrap;
+}
+.outreach-select-wrap{
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  gap:6px;
+  flex:1 1 160px;
+  min-width:0;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:0 10px;
+  min-height:38px;
+  color:var(--primary);
+}
+.outreach-select-wrap select{
+  border:none;
+  background:transparent;
+  padding:7px 2px;
+  font-size:13px;
+  font-weight:700;
+  min-width:0;
+}
+.outreach-select-wrap select:focus{outline:none}
+.outreach-camp-wrap{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex:1 1 160px;
+  min-width:0;
+}
+.outreach-camp-wrap select{
+  flex:1;
+  min-width:0;
+  padding:7px 10px;
+  font-size:12.5px;
+  font-weight:700;
+  min-height:38px;
+  border-radius:10px;
+}
+.outreach-camp-wrap .btn.is-active,
+#oc_composer_toggle.is-active{
+  background:var(--primary-light);
+  border-color:var(--primary);
+  color:var(--primary);
+}
+
+.outreach-mode-seg,
+.outreach-scope-seg{
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:3px;
+}
+.outreach-seg-btn{
+  border:none;
+  background:transparent;
+  color:var(--muted);
+  font-family:inherit;
+  font-size:12px;
+  font-weight:700;
+  padding:6px 10px;
+  border-radius:8px;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  white-space:nowrap;
+  transition:background-color .15s ease, color .15s ease;
+}
+.outreach-seg-btn.is-active{
+  background:#fff;
+  color:var(--primary);
+  box-shadow:0 1px 3px rgba(0,0,0,.08);
+}
+
+.outreach-scope-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:8px 10px;
+}
+.outreach-progress-wrap{
+  flex:1 1 170px;
+  min-width:150px;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.outreach-progress-meta{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font-size:11.5px;
+  color:var(--muted);
+}
+.outreach-progress-meta strong{
+  color:var(--primary);
+  font-weight:800;
+}
+.outreach-progress-track{
+  width:100%;
+  height:6px;
+  border-radius:999px;
+  background:var(--border);
+  overflow:hidden;
+}
+.outreach-progress-fill{
+  height:100%;
+  background:var(--primary);
+  border-radius:999px;
+  transition:width .25s ease;
+}
+
+.outreach-custom-months{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  padding:8px 10px;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:10px;
+}
+.outreach-month-chip{
+  display:inline-flex;
+  flex-direction:row;
+  align-items:center;
+  gap:6px;
+  padding:5px 10px;
+  border-radius:999px;
+  border:1px solid var(--border);
+  background:#fff;
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+}
+.outreach-month-chip.is-selected{
+  border-color:var(--primary);
+  background:var(--primary-light);
+  color:var(--primary);
+}
+.outreach-month-chip input{margin:0;accent-color:var(--primary)}
+
+.outreach-tiers{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  overflow-x:auto;
+  padding-bottom:2px;
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+}
+.outreach-tiers::-webkit-scrollbar{display:none}
+.outreach-tier-tab{
+  flex-shrink:0;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 11px;
+  border-radius:10px;
+  border:1px solid var(--border);
+  background:#fff;
+  color:var(--text);
+  font-family:inherit;
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:border-color .15s ease, background-color .15s ease;
+}
+.outreach-tier-tab.is-active{
+  border-color:var(--tier-color, var(--primary));
+  background:var(--primary-light);
+  color:var(--primary);
+}
+.outreach-tier-dot{
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:var(--tier-color, var(--primary));
+  flex-shrink:0;
+}
+.outreach-tier-count{
+  font-size:11px;
+  font-weight:800;
+  color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+
+.outreach-filters-bar{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.outreach-search-wrap{
+  flex:1 1 180px;
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:#fff;
+  padding:0 10px;
+  min-height:38px;
+  color:var(--muted);
+}
+.outreach-search-wrap input{
+  border:none;
+  background:transparent;
+  width:100%;
+  min-width:0;
+  padding:7px 0;
+  font-family:inherit;
+  font-size:13px;
+  color:var(--text);
+}
+.outreach-search-wrap input:focus{outline:none}
+.outreach-filters-bar select{
+  flex:0 1 auto;
+  width:auto;
+  min-width:130px;
+  min-height:38px;
+  padding:6px 10px;
+  font-size:12.5px;
+  font-weight:700;
+}
+
+.outreach-arch-only-toggle{
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  gap:8px;
+  font-size:12px;
+  font-weight:700;
+  color:var(--muted);
+  cursor:pointer;
+  padding:2px 2px;
+}
+.outreach-arch-only-toggle input{
+  width:16px;
+  height:16px;
+  margin:0;
+  accent-color:var(--primary);
+  flex-shrink:0;
+}
+
+.outreach-subpanel{
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:12px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.outreach-subpanel-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.outreach-subpanel-title{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:13px;
+  font-weight:800;
+  color:var(--primary);
+}
+.outreach-camp-actions,
+.outreach-presets-row,
+.outreach-img-row{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.outreach-img-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:4px 8px;
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:8px;
+  max-width:240px;
+  font-size:11.5px;
+  font-weight:700;
+}
+.outreach-img-pill img{
+  width:30px;
+  height:30px;
+  object-fit:cover;
+  border-radius:6px;
+  flex-shrink:0;
+}
+
+.outreach-list{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.outreach-card{
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:11px 12px;
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  transition:border-color .15s ease;
+}
+.outreach-card.is-answered,
+.outreach-card.is-wa{
+  border-color:#bbf7d0;
+  background:#fcfffd;
+}
+.outreach-card.is-no-answer{
+  border-color:#fde68a;
+  background:#fffdf7;
+}
+.outreach-card-top{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:8px;
+}
+.outreach-card-id{
+  flex:1;
+  min-width:0;
+}
+.outreach-card-name{
+  font-size:14px;
+  font-weight:800;
+  color:var(--text);
+  word-break:break-word;
+}
+.outreach-card-sub{
+  font-size:11.5px;
+  color:var(--muted);
+  margin-top:2px;
+  line-height:1.45;
+}
+.outreach-card-badges{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-shrink:0;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+.outreach-pct-pill{
+  display:inline-flex;
+  align-items:center;
+  padding:2px 8px;
+  border-radius:999px;
+  font-size:11.5px;
+  font-weight:800;
+  font-variant-numeric:tabular-nums;
+  color:var(--tier-color, var(--primary));
+  background:var(--bg);
+  border:1px solid var(--border);
+}
+.outreach-status-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:2px 8px;
+  border-radius:999px;
+  font-size:11px;
+  font-weight:700;
+  background:#f1f5f9;
+  color:#475569;
+}
+.outreach-status-pill.is-answered{background:#dcfce7;color:#15803d}
+.outreach-status-pill.is-wa{background:#e0f2fe;color:#0369a1}
+.outreach-status-pill.is-no-answer{background:#fef3c7;color:#92400e}
+.outreach-card-note{
+  font-size:12px;
+  color:var(--text);
+  background:var(--bg);
+  border-radius:8px;
+  padding:6px 9px;
+}
+.outreach-card-actions{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding-top:8px;
+  border-top:1px solid var(--border);
+}
+.outreach-card-actions .btn{
+  flex:1;
+  min-width:0;
+  min-height:36px;
+  justify-content:center;
+  font-size:12px;
+  padding:6px 8px;
+}
+.outreach-card-actions .oc-act-edit{
+  flex:0 0 auto;
+  padding:6px 10px;
+}
+
+.outreach-inline-drawer{
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:9px 10px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.outreach-inline-drawer.is-call-prompt{
+  border-color:var(--primary);
+  background:var(--primary-light);
+}
+.outreach-inline-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  font-size:12px;
+  font-weight:700;
+  color:var(--text);
+}
+.outreach-phone-choices,
+.outreach-outcome-btns{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.outreach-note-row{
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.outreach-note-row input{
+  flex:1;
+  min-width:0;
+  padding:7px 10px;
+  font-size:12.5px;
+}
+.outreach-load-more{
+  display:flex;
+  justify-content:center;
+  padding-top:4px;
+}
+.outreach-empty{
+  text-align:center;
+  padding:28px 14px;
+  background:var(--bg);
+  border:1px dashed var(--border);
+  border-radius:12px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  color:var(--primary);
+}
+.outreach-empty-title{
+  font-size:15px;
+  font-weight:800;
+  color:var(--text);
+}
+
+/* وضع التركيز */
+.outreach-focus-wrap{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.outreach-focus-counter{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font-size:12.5px;
+  font-weight:700;
+  color:var(--muted);
+  padding:0 4px;
+}
+.outreach-focus-card{
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:16px;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:12px;
+  text-align:center;
+}
+.outreach-focus-badges{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.outreach-focus-name{
+  margin:2px 0 0;
+  font-size:19px;
+  font-weight:900;
+  color:var(--text);
+}
+.outreach-focus-single-phone{
+  font-size:14px;
+  color:var(--muted);
+}
+.outreach-focus-phones-row{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:6px;
+}
+.outreach-focus-actions{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.outreach-focus-actions > .btn{
+  width:100%;
+  min-height:42px;
+  justify-content:center;
+  font-size:14px;
+}
+.outreach-focus-outcomes{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+.outreach-focus-outcomes .btn{
+  min-height:38px;
+  justify-content:center;
+  font-size:12.5px;
+}
+.outreach-focus-wa-box{
+  background:var(--bg);
+  border:1px solid #bbf7d0;
+  border-radius:10px;
+  padding:10px;
+  text-align:right;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.outreach-focus-wa-label{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  font-weight:800;
+  color:#15803d;
+}
+.outreach-focus-wa-preview{
+  font-size:12.5px;
+  line-height:1.55;
+  white-space:pre-wrap;
+  color:var(--text);
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:8px 10px;
+}
+.outreach-focus-wa-box .btn{
+  width:100%;
+  justify-content:center;
+  min-height:38px;
+}
+.outreach-focus-nav{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+
+.outreach-focus-tools{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.outreach-focus-tools select{
+  flex:1 1 140px;
+  min-width:0;
+  min-height:36px;
+  padding:5px 10px;
+  font-size:12px;
+  font-weight:700;
+}
+
+@media (max-width: 600px){
+  .outreach-shell{
+    gap:9px;
+  }
+  .outreach-topbar{
+    flex-direction:column;
+    align-items:stretch;
+  }
+  .outreach-top-selects{
+    flex:0 0 auto;
+    width:100%;
+  }
+  .outreach-select-wrap,
+  .outreach-camp-wrap{
+    flex:1 1 100%;
+  }
+  .outreach-mode-seg{
+    width:100%;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+  }
+  .outreach-mode-seg .outreach-seg-btn{
+    justify-content:center;
+  }
+  .outreach-scope-seg{
+    width:100%;
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(0, 1fr));
+  }
+  .outreach-scope-seg .outreach-seg-btn{
+    justify-content:center;
+    font-size:11.5px;
+    padding:6px 4px;
+  }
+  .outreach-filters-bar select{
+    flex:1 1 calc(50% - 4px);
+    min-width:0;
+  }
+  #oc_composer_toggle{
+    flex:1 1 100%;
+    justify-content:center;
+  }
+  .outreach-card-top{
+    flex-direction:column;
+    align-items:stretch;
+  }
+  .outreach-card-badges{
+    justify-content:flex-start;
+  }
+  .outreach-focus-outcomes{
+    grid-template-columns:1fr;
   }
 }
